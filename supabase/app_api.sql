@@ -26,6 +26,14 @@
 --   status       checked_at (the newest ATS Scrapers decision, when it found no new jobs)
 --   systemStatus triggers (admin: the last pipeline decisions); metrics activation (admin)
 --   pipeline_record_trigger (service role: one pipeline decision of the ATS Scrapers workflow)
+-- GitHub fallback additions (every older action, parameter and returned key keeps its meaning):
+--   pipeline_fallback_state  (service role) what databricks/jobs/fallback_pipeline.py needs to merge a fallback publish
+--   pipeline_publish         a fallback batch (run_id fallback-*) never overwrites a row Databricks published
+--   pipeline_publish_finish  manifest.source 'github_fallback': a lite finish (reference tables kept, skill_stats rebuilt);
+--                            a Databricks snapshot is compared with the last Databricks publish (app.databricks_publish())
+--   pipeline_publish_state   while a fallback publish is live, run_id / snapshot_at are the last Databricks publish's
+--   status / systemStatus    source of the live publish; systemStatus also the last Databricks publish and fallbacks
+--   decision 'fallback'      the ATS Scrapers workflow published this run's jobs without Databricks
 -- metrics' outcome_capture counts 'no_response' as moved (anything past 'applied' is a recorded answer).
 -- Every call returns {"rows": [...]}. Errors are raised with a readable message (PostgREST error.message):
 -- 28000 sign in required, 42501 not allowed / admins only / service role only, 22023 invalid input.
@@ -159,7 +167,7 @@ CREATE OR REPLACE FUNCTION app.c_job_delete_after_days() RETURNS int LANGUAGE sq
 -- (the CHECK on app.scrape_runs.source calls it), with the same body.
 CREATE OR REPLACE FUNCTION app.c_scrape_sources() RETURNS text[] LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT ARRAY[
   'workday', 'greenhouse', 'linkedin', 'lever', 'ashby', 'smartrecruiters', 'workable', 'oracle', 'successfactors',
-  'darwinbox', 'keka'
+  'darwinbox', 'keka', 'phenom'
 ]::text[] $$;
 -- keep in sync: most rows of the expiring list (the Expiring tonight strip; pinned in src/utils/sql_constants.test.js)
 CREATE OR REPLACE FUNCTION app.c_expiring_max() RETURNS int LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT 10 $$;
@@ -172,7 +180,7 @@ CREATE OR REPLACE FUNCTION app.c_max_ping_count() RETURNS int LANGUAGE sql IMMUT
 -- keep in sync: databricks/jobs/record_trigger.py DECISIONS (pinned by databricks/jobs/test_trigger.py). Defined in
 -- app_schema.sql too (the CHECK on app.pipeline_triggers.decision calls it), with the same body.
 CREATE OR REPLACE FUNCTION app.c_trigger_decisions() RETURNS text[] LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT ARRAY[
-  'started', 'started_daily', 'waiting', 'recent', 'paused', 'no_new', 'failed'
+  'started', 'started_daily', 'waiting', 'recent', 'paused', 'no_new', 'failed', 'fallback'
 ]::text[] $$;
 -- keep in sync: rows of app.pipeline_triggers kept (pinned in src/utils/sql_constants.test.js)
 CREATE OR REPLACE FUNCTION app.c_trigger_keep() RETURNS int LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT 50 $$;
@@ -300,6 +308,27 @@ $$;
 CREATE OR REPLACE FUNCTION app.ts_text(ts timestamptz) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
   SELECT to_char(ts AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+$$;
+
+-- The Databricks publish of record, {run_id, snapshot_at, published_at} (ts_text strings) or NULL: the live publish, or,
+-- while a GitHub fallback publish is live, the Databricks publish it followed (pipeline_publish_finish carries it in the
+-- fallback's manifest as "databricks"; a fallback manifest without it: the newest Databricks row of app.publish_history).
+-- A Databricks snapshot is compared with this one, not with the fallback's (which is the fallback's publish time): so
+-- the pre-pause snapshot is never republished over the fallback, and any newer Databricks snapshot replaces it.
+CREATE OR REPLACE FUNCTION app.databricks_publish() RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = '' AS $$
+  SELECT CASE
+    WHEN ps.run_id IS NULL THEN NULL
+    WHEN coalesce(ps.manifest ->> 'source', 'databricks') <> 'github_fallback' THEN
+      jsonb_build_object('run_id', ps.run_id, 'snapshot_at', app.ts_text(ps.snapshot_at),
+                         'published_at', app.ts_text(ps.published_at))
+    WHEN jsonb_typeof(ps.manifest -> 'databricks') = 'object' THEN ps.manifest -> 'databricks'
+    ELSE (SELECT jsonb_build_object('run_id', h.run_id, 'snapshot_at', app.ts_text(h.snapshot_at),
+                                    'published_at', app.ts_text(h.published_at))
+          FROM app.publish_history h WHERE h.source = 'databricks'
+          ORDER BY h.published_at DESC, h.run_id DESC LIMIT 1)
+  END
+  FROM (SELECT 1) one LEFT JOIN app.pipeline_status ps ON ps.id = 1
 $$;
 
 -- A timestamp from a JSON string, NULL when missing or not a timestamp. STABLE: a string without an offset is read in
@@ -1576,6 +1605,7 @@ $$;
 -- the newest ATS Scrapers decision when it found no new jobs (the pipeline did not run; "Checked 1 h ago · no new
 -- jobs"). Null when the newest decision is anything else: after a run that found new jobs but failed or was paused
 -- before it published, an older "no new jobs" check is no longer true, and "Updated X ago" (or the delay banner) shows.
+-- source: who published the live jobs, 'databricks' or 'github_fallback' (null before the first publish).
 CREATE OR REPLACE FUNCTION app.read_status() RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT jsonb_build_object('rows', jsonb_build_array(jsonb_build_object(
@@ -1583,6 +1613,7 @@ LANGUAGE sql STABLE AS $$
     'snapshot_at', ps.snapshot_at,
     'published_at', ps.published_at,
     'jobs', (ps.counts ->> 'jobs')::bigint,
+    'source', CASE WHEN ps.run_id IS NOT NULL THEN coalesce(ps.manifest ->> 'source', 'databricks') END,
     'checked_at', (SELECT t.decided_at FROM (SELECT k.decided_at, k.decision FROM app.pipeline_triggers k
                                              ORDER BY k.decided_at DESC, k.id DESC LIMIT 1) t
                    WHERE t.decision = 'no_new')
@@ -1758,7 +1789,9 @@ $$;
 
 -- Admin System tab: database size, counts, the published snapshot, the last pipeline runs (with what their publish
 -- did), the last scrapes per source, the LinkedIn search cap and the last 10 pipeline decisions of the ATS Scrapers
--- workflow (triggers: whether it started the Databricks pipeline and why not)
+-- workflow (triggers: whether it started the Databricks pipeline and why not). publish.source says who published the
+-- live jobs ('databricks' or 'github_fallback'), databricks_published_at is the newest Databricks publish and
+-- fallback_publishes the last 5 GitHub fallback publishes (run_id, published_at, jobs, upserted, deleted_jobs).
 CREATE OR REPLACE FUNCTION app.read_system_status() RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   WITH runs AS (
@@ -1794,7 +1827,18 @@ LANGUAGE sql STABLE AS $$
       'profiles', (SELECT count(*) FROM app.user_profile),
       'allowed_emails', (SELECT count(*) FROM app.allowed_emails)),
     'publish', (SELECT jsonb_build_object('run_id', ps.run_id, 'snapshot_at', ps.snapshot_at, 'published_at', ps.published_at,
-                                          'jobs', (ps.counts ->> 'jobs')::bigint)
+                                          'jobs', (ps.counts ->> 'jobs')::bigint,
+                                          'source', CASE WHEN ps.run_id IS NOT NULL
+                                                         THEN coalesce(ps.manifest ->> 'source', 'databricks') END,
+                                          'databricks_published_at', (app.databricks_publish() ->> 'published_at')::timestamptz,
+                                          'fallback_publishes', coalesce((
+                                            SELECT jsonb_agg(jsonb_build_object(
+                                                     'run_id', f.run_id, 'published_at', f.published_at,
+                                                     'jobs', (f.counts ->> 'jobs')::bigint, 'upserted', f.upserted,
+                                                     'deleted_jobs', f.deleted_jobs)
+                                                   ORDER BY f.published_at DESC, f.run_id DESC)
+                                            FROM (SELECT * FROM app.publish_history k WHERE k.source = 'github_fallback'
+                                                  ORDER BY k.published_at DESC, k.run_id DESC LIMIT 5) f), '[]'::jsonb))
                 FROM app.pipeline_status ps WHERE ps.id = 1),
     'runs', coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.started_at DESC NULLS LAST, r.published_at DESC NULLS LAST, r.run_id DESC)
                       FROM (SELECT * FROM runs UNION ALL SELECT * FROM published) r), '[]'::jsonb),
@@ -2603,7 +2647,10 @@ BEGIN
 END
 $$;
 
--- What is published now; with include_hashes also {job_key: row_hash} so the publisher sends only changed rows
+-- What is published now; with include_hashes also {job_key: row_hash} so the publisher sends only changed rows.
+-- run_id / snapshot_at / published_at are what publish_to_supabase.py compares its snapshot with: the live publish, or
+-- while a GitHub fallback publish is live, the Databricks publish of record (app.databricks_publish()); live_run_id,
+-- live_snapshot_at and source always describe the live publish.
 CREATE OR REPLACE FUNCTION public.pipeline_publish_state(include_hashes boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = '' SET "TimeZone" = 'UTC' SET extra_float_digits = 1
@@ -2612,11 +2659,16 @@ AS $$
 DECLARE
   v_include boolean := coalesce($1, false);
   v_result jsonb;
+  v_databricks jsonb;
 BEGIN
   PERFORM app.require_service();
+  v_databricks := app.databricks_publish();
   SELECT jsonb_build_object(
-      'run_id', ps.run_id, 'snapshot_at', app.ts_text(ps.snapshot_at), 'published_at', app.ts_text(ps.published_at),
-      'counts', ps.counts, 'jobs', (SELECT count(*) FROM app.jobs))
+      'run_id', v_databricks ->> 'run_id', 'snapshot_at', v_databricks ->> 'snapshot_at',
+      'published_at', v_databricks ->> 'published_at',
+      'counts', ps.counts, 'jobs', (SELECT count(*) FROM app.jobs),
+      'source', CASE WHEN ps.run_id IS NOT NULL THEN coalesce(ps.manifest ->> 'source', 'databricks') END,
+      'live_run_id', ps.run_id, 'live_snapshot_at', app.ts_text(ps.snapshot_at))
   INTO v_result
   FROM (SELECT 1) one LEFT JOIN app.pipeline_status ps ON ps.id = 1;
   IF v_include THEN
@@ -2627,11 +2679,53 @@ BEGIN
 END
 $$;
 
+-- The GitHub fallback's view of app.jobs (databricks/jobs/fallback_pipeline.py, while Databricks is paused): the live
+-- publish, today's date and the job lifetime (the 7-day window is computed with the database's current_date, as gold's
+-- is with Databricks'), and per job [job_key, row_hash, age_date, by_fallback, tracked, desc_md5, is_active]:
+--   age_date     coalesce(posted_date, first_seen_at's UTC date): the date the lifetime counts from (04_gold_cleanup)
+--   by_fallback  the row was last written by a fallback publish (published_run_id fallback-*); Databricks rows are never
+--                re-sent by the fallback
+--   tracked      someone applied to it or gave it a status (pipeline_publish_finish keeps it when it leaves a snapshot)
+--   desc_md5     md5 of the description, fallback rows only (a re-sighting with a new description is re-sent)
+--   is_active    false for a tracked job kept after it left a snapshot (leaving it out again changes nothing)
+CREATE OR REPLACE FUNCTION public.pipeline_fallback_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = '' SET "TimeZone" = 'UTC' SET extra_float_digits = 1
+AS $$
+DECLARE
+  v_result jsonb;
+BEGIN
+  PERFORM app.require_service();
+  SELECT jsonb_build_object(
+      'format', 'jobseeker.fallback_state.v1',
+      'run_id', ps.run_id, 'snapshot_at', app.ts_text(ps.snapshot_at), 'published_at', app.ts_text(ps.published_at),
+      'source', CASE WHEN ps.run_id IS NOT NULL THEN coalesce(ps.manifest ->> 'source', 'databricks') END,
+      'counts', ps.counts,
+      'databricks_published_at', app.databricks_publish() ->> 'published_at',
+      'today', current_date,
+      'delete_after_days', app.c_job_delete_after_days(),
+      'jobs', (SELECT coalesce(jsonb_agg(jsonb_build_array(
+                  j.job_key, j.row_hash, coalesce(j.posted_date, (j.first_seen_at AT TIME ZONE 'UTC')::date),
+                  coalesce(j.published_run_id LIKE 'fallback-%', false),
+                  EXISTS (SELECT 1 FROM app.user_job_state s
+                          WHERE s.job_key = j.job_key AND (s.is_applied OR s.application_status <> 'not_applied')),
+                  CASE WHEN j.published_run_id LIKE 'fallback-%' THEN md5(coalesce(j.description, '')) END,
+                  coalesce(j.is_active, true)
+                ) ORDER BY j.job_key), '[]'::jsonb)
+               FROM app.jobs j))
+  INTO v_result
+  FROM (SELECT 1) one LEFT JOIN app.pipeline_status ps ON ps.id = 1;
+  RETURN v_result;
+END
+$$;
+
 -- One batch of a publish: {"run_id", "kind", "seq", "rows" | "keys"} (contract section 3.3).
 --   jobs   upserted straight into app.jobs, rewriting only rows whose hash changed
 --   keys   [[job_key, h], ...] staged: every job that should exist after the finish
 --   other  skill_stats / role_similarity / ref_roles / ref_skills / ref_cities / custom_roles / custom_skills staged
 -- seq 0 of a staged kind restarts that kind for the run (drops what an earlier attempt staged).
+-- A GitHub fallback run (run_id fallback-*) writes only new jobs and rows an earlier fallback wrote: a row Databricks
+-- published is left as it is (counted as protected), so the fallback never replaces Databricks' enrichment.
 CREATE OR REPLACE FUNCTION public.pipeline_publish(batch jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = '' SET "TimeZone" = 'UTC' SET extra_float_digits = 1
@@ -2646,6 +2740,8 @@ DECLARE
   v_count int;
   v_bad bigint;
   v_changed bigint := 0;
+  v_fallback boolean;
+  v_protected bigint := 0;
 BEGIN
   PERFORM app.require_service();
   IF jsonb_typeof(v_batch) <> 'object' THEN
@@ -2655,6 +2751,7 @@ BEGIN
   IF v_run_id IS NULL OR v_run_id !~ '^[A-Za-z0-9_.-]{1,100}$' THEN
     PERFORM app.fail('Invalid run_id');
   END IF;
+  v_fallback := v_run_id LIKE 'fallback-%';
   v_kind := CASE WHEN jsonb_typeof(v_batch -> 'kind') = 'string' THEN v_batch ->> 'kind' END;
   IF v_kind IS NULL OR v_kind NOT IN ('jobs', 'keys', 'skill_stats', 'role_similarity', 'ref_roles', 'ref_skills',
                                       'ref_cities', 'custom_roles', 'custom_skills') THEN
@@ -2679,6 +2776,12 @@ BEGIN
        OR jsonb_typeof(e.r -> 'h') IS DISTINCT FROM 'string' OR (e.r ->> 'h') = '';
     IF v_bad > 0 THEN
       PERFORM app.fail(format('%s job rows without a valid job_key or h', v_bad));
+    END IF;
+    IF v_fallback THEN
+      SELECT count(DISTINCT j.job_key) INTO v_protected
+      FROM jsonb_array_elements(v_items) AS e(r)
+      JOIN app.jobs j ON j.job_key = e.r ->> 'job_key'
+      WHERE NOT coalesce(j.published_run_id LIKE 'fallback-%', false);
     END IF;
     INSERT INTO app.jobs AS t (
       job_key, source, company_name, title, location, posted_date, job_url, seniority_level, employment_type,
@@ -2708,7 +2811,8 @@ BEGIN
       is_active = EXCLUDED.is_active, description = EXCLUDED.description, job_function = EXCLUDED.job_function,
       industries = EXCLUDED.industries, skill_keys = EXCLUDED.skill_keys, row_hash = EXCLUDED.row_hash,
       published_run_id = EXCLUDED.published_run_id, published_at = EXCLUDED.published_at
-    WHERE t.row_hash IS DISTINCT FROM EXCLUDED.row_hash;
+    WHERE t.row_hash IS DISTINCT FROM EXCLUDED.row_hash
+      AND (NOT v_fallback OR coalesce(t.published_run_id LIKE 'fallback-%', false));
     GET DIAGNOSTICS v_changed = ROW_COUNT;
 
   ELSIF v_kind = 'keys' THEN
@@ -2748,7 +2852,8 @@ BEGIN
   DELETE FROM app.publish_stage WHERE run_id <> v_run_id AND received_at < now() - interval '1 day';
   DELETE FROM app.publish_keys WHERE run_id <> v_run_id AND received_at < now() - interval '1 day';
 
-  RETURN jsonb_build_object('kind', v_kind, 'seq', v_seq, 'accepted', v_count, 'changed', v_changed);
+  RETURN jsonb_build_object('kind', v_kind, 'seq', v_seq, 'accepted', v_count, 'changed', v_changed)
+    || CASE WHEN v_fallback AND v_kind = 'jobs' THEN jsonb_build_object('protected', v_protected) ELSE '{}'::jsonb END;
 END
 $$;
 
@@ -2757,6 +2862,13 @@ $$;
 -- tracks them, prunes their state and records the run (app.pipeline_status, app.publish_history).
 -- Refuses (nothing applied) on count/hash mismatches, an older snapshot or a snapshot that shrinks app.jobs by more
 -- than half, unless force. Running it again for the run already published is a no-op.
+-- A GitHub fallback publish (manifest.source 'github_fallback' and run_id fallback-*, always together) is a lite
+-- finish: it stages no small tables, so the reference tables, role similarity and custom role checks stay as Databricks
+-- published them (the ref_roles guard, which is about those, does not apply), and app.skill_stats is rebuilt here from
+-- the active jobs with 04_gold_cleanup's formula. Every other step is shared. Its snapshot_at is the publish time and
+-- its manifest keeps the Databricks publish it followed ("databricks"): a Databricks snapshot is compared with that one
+-- (app.databricks_publish()), so the pre-pause snapshot is never republished over the fallback (publish_to_supabase.py
+-- sees it as already published), and any newer Databricks snapshot replaces the fallback publish.
 CREATE OR REPLACE FUNCTION public.pipeline_publish_finish(run_id text, manifest jsonb, force boolean DEFAULT false) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = '' SET "TimeZone" = 'UTC' SET extra_float_digits = 1
@@ -2783,6 +2895,11 @@ DECLARE
   v_refreshed bigint;
   v_missed bigint;
   v_missed_by_user jsonb;
+  v_lite boolean;
+  v_skill_stats bigint;
+  v_dropped_live bigint;
+  v_databricks jsonb;
+  v_compare timestamptz;
 BEGIN
   PERFORM app.require_service();
   IF v_run_id IS NULL OR v_run_id !~ '^[A-Za-z0-9_.-]{1,100}$' THEN
@@ -2793,6 +2910,10 @@ BEGIN
   END IF;
   IF v_manifest ->> 'run_id' IS DISTINCT FROM v_run_id THEN
     PERFORM app.fail('Manifest run_id does not match');
+  END IF;
+  v_lite := (v_manifest ->> 'source') IS NOT DISTINCT FROM 'github_fallback';
+  IF v_lite IS DISTINCT FROM (v_run_id LIKE 'fallback-%') THEN
+    PERFORM app.fail('A GitHub fallback publish needs both run_id fallback-* and manifest.source github_fallback');
   END IF;
   v_counts := v_manifest -> 'counts';
   IF coalesce(v_counts ->> 'jobs', '') !~ '^[0-9]{1,9}$' THEN
@@ -2840,10 +2961,14 @@ BEGIN
     PERFORM app.fail(format('%s jobs missing or outdated in app.jobs; re-run the publish', v_jobs - v_matched));
   END IF;
 
-  -- 2) safety guards
-  IF NOT v_force AND v_status.snapshot_at IS NOT NULL AND v_snapshot < v_status.snapshot_at THEN
+  -- 2) safety guards. A fallback snapshot is compared with the live one; a Databricks snapshot with the Databricks
+  -- publish of record (app.databricks_publish(): the live one, or the one a live fallback publish followed), so a
+  -- Databricks run that ended after the last Databricks publish replaces a fallback publish even when it ended before it
+  v_databricks := app.databricks_publish();
+  v_compare := CASE WHEN v_lite THEN v_status.snapshot_at ELSE (v_databricks ->> 'snapshot_at')::timestamptz END;
+  IF NOT v_force AND v_compare IS NOT NULL AND v_snapshot < v_compare THEN
     PERFORM app.fail(format('Snapshot %s is older than the published snapshot %s; pass force',
-      app.ts_text(v_snapshot), app.ts_text(v_status.snapshot_at)));
+      app.ts_text(v_snapshot), app.ts_text(v_compare)));
   END IF;
   -- Compared with the size of the previously published snapshot: app.jobs already holds this run's new rows (kind jobs
   -- is applied as it arrives), so counting app.jobs would make normal turnover look like a shrink. Before the first
@@ -2856,50 +2981,69 @@ BEGIN
   IF coalesce(v_status.counts ->> 'jobs', '') ~ '^[0-9]{1,9}$' THEN
     v_untracked := (v_status.counts ->> 'jobs')::bigint;
   END IF;
-  IF NOT v_force AND ((v_jobs = 0 AND v_current > 0) OR v_jobs < 0.5 * v_untracked) THEN
+  IF NOT v_lite AND NOT v_force AND ((v_jobs = 0 AND v_current > 0) OR v_jobs < 0.5 * v_untracked) THEN
     PERFORM app.fail(format('Snapshot shrinks app.jobs from %s to %s jobs; pass force', v_current, v_jobs));
   END IF;
-  IF (CASE WHEN coalesce(v_counts ->> 'ref_roles', '') ~ '^[0-9]{1,9}$' THEN (v_counts ->> 'ref_roles')::bigint ELSE 0 END) = 0 THEN
+  -- A lite finish has a stricter guard instead: it may drop a Databricks row only once the row is past its lifetime (job
+  -- date before current_date - c_job_delete_after_days(); no job date counts as live), its own fallback rows at any time.
+  -- After a long pause most of the feed ages out at once, which the size guard above would refuse
+  IF v_lite AND NOT v_force THEN
+    SELECT count(*) INTO v_dropped_live
+    FROM app.jobs j
+    WHERE NOT coalesce(j.published_run_id LIKE 'fallback-%', false)
+      AND coalesce(coalesce(j.posted_date, (j.first_seen_at AT TIME ZONE 'UTC')::date)
+                   >= current_date - app.c_job_delete_after_days(), true)
+      AND NOT EXISTS (SELECT 1 FROM app.publish_keys k WHERE k.run_id = v_run_id AND k.job_key = j.job_key);
+    IF v_dropped_live > 0 THEN
+      PERFORM app.fail(format('The fallback snapshot leaves out %s Databricks jobs that are still within %s days; pass force',
+        v_dropped_live, app.c_job_delete_after_days()));
+    END IF;
+  END IF;
+  IF NOT v_lite AND (CASE WHEN coalesce(v_counts ->> 'ref_roles', '') ~ '^[0-9]{1,9}$' THEN (v_counts ->> 'ref_roles')::bigint ELSE 0 END) = 0 THEN
     PERFORM app.fail('Snapshot has no reference roles');
   END IF;
 
-  -- 3) small tables, replaced from staging
-  DELETE FROM app.skill_stats WHERE true;
-  INSERT INTO app.skill_stats (skill, jobs, idf)
-  SELECT x.skill, max(x.jobs), max(x.idf)
-  FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(skill text, jobs bigint, idf float8)
-  WHERE s.run_id = v_run_id AND s.kind = 'skill_stats' AND x.skill IS NOT NULL
-  GROUP BY x.skill;
+  -- 3) small tables, replaced from staging (a lite finish stages none: they stay as they are)
+  IF NOT v_lite THEN
+    DELETE FROM app.skill_stats WHERE true;
+    INSERT INTO app.skill_stats (skill, jobs, idf)
+    SELECT x.skill, max(x.jobs), max(x.idf)
+    FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(skill text, jobs bigint, idf float8)
+    WHERE s.run_id = v_run_id AND s.kind = 'skill_stats' AND x.skill IS NOT NULL
+    GROUP BY x.skill;
 
-  DELETE FROM app.role_similarity WHERE true;
-  INSERT INTO app.role_similarity (role_a, role_b, sim)
-  SELECT x.role_a, x.role_b, max(x.sim)
-  FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(role_a text, role_b text, sim float8)
-  WHERE s.run_id = v_run_id AND s.kind = 'role_similarity' AND x.role_a IS NOT NULL AND x.role_b IS NOT NULL
-  GROUP BY x.role_a, x.role_b;
+    DELETE FROM app.role_similarity WHERE true;
+    INSERT INTO app.role_similarity (role_a, role_b, sim)
+    SELECT x.role_a, x.role_b, max(x.sim)
+    FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(role_a text, role_b text, sim float8)
+    WHERE s.run_id = v_run_id AND s.kind = 'role_similarity' AND x.role_a IS NOT NULL AND x.role_b IS NOT NULL
+    GROUP BY x.role_a, x.role_b;
 
-  DELETE FROM app.ref_roles WHERE true;
-  INSERT INTO app.ref_roles (role_title, category, in_scope)
-  SELECT DISTINCT ON (x.role_title) x.role_title, x.category, coalesce(x.in_scope, false)
-  FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(role_title text, category text, in_scope boolean)
-  WHERE s.run_id = v_run_id AND s.kind = 'ref_roles' AND x.role_title IS NOT NULL
-  ORDER BY x.role_title, s.seq;
+    DELETE FROM app.ref_roles WHERE true;
+    INSERT INTO app.ref_roles (role_title, category, in_scope)
+    SELECT DISTINCT ON (x.role_title) x.role_title, x.category, coalesce(x.in_scope, false)
+    FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(role_title text, category text, in_scope boolean)
+    WHERE s.run_id = v_run_id AND s.kind = 'ref_roles' AND x.role_title IS NOT NULL
+    ORDER BY x.role_title, s.seq;
 
-  DELETE FROM app.ref_skills WHERE true;
-  INSERT INTO app.ref_skills (skill, skill_group, aliases)
-  SELECT DISTINCT ON (x.skill) x.skill, x.skill_group, x.aliases
-  FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(skill text, skill_group text, aliases text[])
-  WHERE s.run_id = v_run_id AND s.kind = 'ref_skills' AND x.skill IS NOT NULL
-  ORDER BY x.skill, s.seq;
+    DELETE FROM app.ref_skills WHERE true;
+    INSERT INTO app.ref_skills (skill, skill_group, aliases)
+    SELECT DISTINCT ON (x.skill) x.skill, x.skill_group, x.aliases
+    FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(skill text, skill_group text, aliases text[])
+    WHERE s.run_id = v_run_id AND s.kind = 'ref_skills' AND x.skill IS NOT NULL
+    ORDER BY x.skill, s.seq;
 
-  DELETE FROM app.ref_cities WHERE true;
-  INSERT INTO app.ref_cities (alias, city, state)
-  SELECT x.alias, max(x.city), max(x.state)
-  FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(alias text, city text, state text)
-  WHERE s.run_id = v_run_id AND s.kind = 'ref_cities' AND x.alias IS NOT NULL
-  GROUP BY x.alias;
-  -- the trigger derived this run's rows with the old city list
-  v_refreshed := app.refresh_job_derivations();
+    DELETE FROM app.ref_cities WHERE true;
+    INSERT INTO app.ref_cities (alias, city, state)
+    SELECT x.alias, max(x.city), max(x.state)
+    FROM app.publish_stage s CROSS JOIN LATERAL jsonb_to_recordset(s.rows) AS x(alias text, city text, state text)
+    WHERE s.run_id = v_run_id AND s.kind = 'ref_cities' AND x.alias IS NOT NULL
+    GROUP BY x.alias;
+    -- the trigger derived this run's rows with the old city list
+    v_refreshed := app.refresh_job_derivations();
+  ELSE
+    v_refreshed := 0;  -- the city list did not change
+  END IF;
 
   -- 4) custom roles / skills: the pipeline is authoritative for the check results; never deleted
   INSERT INTO app.custom_roles AS t (role_title, status, category, description, duplicate_of, first_user, checked_by,
@@ -2961,12 +3105,35 @@ BEGIN
   UPDATE app.jobs j SET is_active = false, row_hash = j.row_hash || ':expired'
   WHERE j.is_active IS DISTINCT FROM false
     AND NOT EXISTS (SELECT 1 FROM app.publish_keys k WHERE k.run_id = v_run_id AND k.job_key = j.job_key);
+  -- A lite finish rebuilds the skill rarity over the active jobs, as 04_gold_cleanup 3b does: lower(trim(skill or skill
+  -- group)) once per active job, jobs = how many active jobs list it, idf = ln(1 + active jobs / jobs)
+  IF v_lite THEN
+    DELETE FROM app.skill_stats WHERE true;
+    INSERT INTO app.skill_stats (skill, jobs, idf)
+    WITH active AS (
+      SELECT j.job_key, j.skills, j.skill_groups FROM app.jobs j WHERE coalesce(j.is_active, true)
+    ),
+    job_skill AS (
+      SELECT DISTINCT a.job_key, lower(btrim(k.skill)) AS skill
+      FROM active a
+      CROSS JOIN LATERAL unnest(coalesce(a.skills, '{}'::text[]) || coalesce(a.skill_groups, '{}'::text[])) AS k(skill)
+      WHERE nullif(btrim(k.skill), '') IS NOT NULL
+    )
+    SELECT js.skill, count(*), ln(1 + n.jobs::float8 / count(*))
+    FROM job_skill js CROSS JOIN (SELECT count(*) AS jobs FROM active) n
+    GROUP BY js.skill, n.jobs;
+    GET DIAGNOSTICS v_skill_stats = ROW_COUNT;
+  END IF;
 
   -- 6) state of jobs that no longer exist (only untracked rows can be left after step 5)
   DELETE FROM app.user_job_state s WHERE NOT EXISTS (SELECT 1 FROM app.jobs j WHERE j.job_key = s.job_key);
   GET DIAGNOSTICS v_pruned = ROW_COUNT;
 
-  -- 7) record the run, clear its staging
+  -- 7) record the run, clear its staging. A fallback publish keeps the Databricks publish of record in its manifest
+  -- (app.databricks_publish() reads it while the fallback is live)
+  IF v_lite THEN
+    v_manifest := v_manifest || jsonb_build_object('databricks', v_databricks);
+  END IF;
   -- Upsert: a missing status row must not leave every later publish looking unpublished
   INSERT INTO app.pipeline_status AS ps (id, run_id, snapshot_at, published_at, counts, manifest)
   VALUES (1, v_run_id, v_snapshot, now(), v_counts, v_manifest)
@@ -2975,12 +3142,14 @@ BEGIN
     counts = EXCLUDED.counts, manifest = EXCLUDED.manifest;
   DELETE FROM app.publish_keys WHERE run_id = v_run_id;
   DELETE FROM app.publish_stage WHERE run_id = v_run_id;
-  INSERT INTO app.publish_history AS h (run_id, snapshot_at, published_at, counts, upserted, deleted_jobs, kept_tracked, pruned_state)
-  VALUES (v_run_id, v_snapshot, now(), v_counts, v_upserted, v_deleted, v_kept, v_pruned)
+  INSERT INTO app.publish_history AS h (run_id, snapshot_at, published_at, counts, upserted, deleted_jobs, kept_tracked,
+                                         pruned_state, source)
+  VALUES (v_run_id, v_snapshot, now(), v_counts, v_upserted, v_deleted, v_kept, v_pruned,
+          CASE WHEN v_lite THEN 'github_fallback' ELSE 'databricks' END)
   ON CONFLICT (run_id) DO UPDATE SET
     snapshot_at = EXCLUDED.snapshot_at, published_at = EXCLUDED.published_at, counts = EXCLUDED.counts,
     upserted = EXCLUDED.upserted, deleted_jobs = EXCLUDED.deleted_jobs, kept_tracked = EXCLUDED.kept_tracked,
-    pruned_state = EXCLUDED.pruned_state;
+    pruned_state = EXCLUDED.pruned_state, source = EXCLUDED.source;
   DELETE FROM app.publish_history h
   WHERE h.run_id NOT IN (SELECT k.run_id FROM app.publish_history k ORDER BY k.published_at DESC, k.run_id DESC LIMIT 50);
   -- 8) hide feedback is kept for later calibration, but not forever; so are the activity counters. Then today's
@@ -3000,7 +3169,8 @@ BEGIN
     'derivations_refreshed', v_refreshed,
     'missed_strong', v_missed,
     'counts', v_counts
-  );
+  ) || CASE WHEN v_lite THEN jsonb_build_object('source', 'github_fallback', 'skill_stats_rebuilt', v_skill_stats)
+            ELSE '{}'::jsonb END;
 END
 $$;
 
@@ -3276,11 +3446,13 @@ GRANT EXECUTE ON FUNCTION public.app_read(text, jsonb), public.app_write(text, j
 
 REVOKE ALL ON FUNCTION public.pipeline_export_user_data(), public.pipeline_publish_state(boolean),
   public.pipeline_publish(jsonb), public.pipeline_publish_finish(text, jsonb, boolean),
-  public.pipeline_record_scrape(jsonb), public.pipeline_record_runs(jsonb), public.pipeline_record_trigger(jsonb)
+  public.pipeline_record_scrape(jsonb), public.pipeline_record_runs(jsonb), public.pipeline_record_trigger(jsonb),
+  public.pipeline_fallback_state()
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.pipeline_export_user_data(), public.pipeline_publish_state(boolean),
   public.pipeline_publish(jsonb), public.pipeline_publish_finish(text, jsonb, boolean),
-  public.pipeline_record_scrape(jsonb), public.pipeline_record_runs(jsonb), public.pipeline_record_trigger(jsonb)
+  public.pipeline_record_scrape(jsonb), public.pipeline_record_runs(jsonb), public.pipeline_record_trigger(jsonb),
+  public.pipeline_fallback_state()
   TO service_role;
 
 -- Internal helpers: callable only by the owner (through the SECURITY DEFINER functions above)

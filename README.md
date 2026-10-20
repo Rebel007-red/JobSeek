@@ -1,7 +1,7 @@
 # JobSeeker - AI Assisted
 
 A personal job inbox. Scrapers read the job boards of the companies you add (Workday, Greenhouse, Lever, Ashby,
-SmartRecruiters, Workable, Oracle Recruiting, SAP SuccessFactors, Darwinbox, Keka) every 6 hours, a Databricks pipeline
+SmartRecruiters, Workable, Oracle Recruiting, SAP SuccessFactors, Darwinbox, Keka, Phenom) every 6 hours, a Databricks pipeline
 cleans and enriches the postings, and a compact, mobile-first React app scores them against your profile and lets you
 triage them (apply / hide) fast. Everything runs on free tiers (GitHub Actions, Databricks Free Edition, Netlify,
 Supabase).
@@ -100,8 +100,9 @@ the Databricks volume, carried by GitHub Actions (which holds both sets of secre
 | `src/` | React 19 app (Vite, react-router). `pages/` (Jobs, Settings, Login), `components/common/` (list row, card, drawer, filters, metrics), `hooks/`, `lib/api.js` (cached client for the Supabase RPCs), `utils/` |
 | `supabase/` | `app_schema.sql` + `app_api.sql` (private schema `app`, the app RPCs and the service-only pipeline RPCs; applied by `apply.py`), `tests/` (Postgres tests, `parity.py` against the Spark scoring), `multi_user.sql` (login, admin role, companies) |
 | `databricks/*.py` | Scrapers (`workday.py`, `greenhouse.py`, `linkedin.py`, and `ats_scrape.py` for the API / HTML boards) + `upload_to_volume.py`; shared helpers in `scraper_common.py` |
-| `databricks/ats/` | One adapter per API / HTML board (`lever.py`, `ashby.py`, `smartrecruiters.py`, `workable.py`, `oracle.py`, `successfactors.py`, `darwinbox.py`, `keka.py`), the shared framework (`base.py`: polite HTTP, robots.txt, dates, India filter, rows) and `registry.py` (names and labels); offline tests in `databricks/tests/ats/` |
-| `databricks/jobs/` | `jobseeker_pipeline.json` (pipeline job), `jobseeker_setup.json` (setup job), `deploy_job.py`, `trigger_job.py`, `sync_user_data.py`, `publish_to_supabase.py` (also records the run history), `record_scrape_report.py`, `record_trigger.py` (all four use `supabase_api.py`; dependencies in `requirements.txt`), `migrate_user_data.py` (one-off), `test_scrape_report.py`, `test_trigger.py` |
+| `databricks/ats/` | One adapter per API / HTML board (`lever.py`, `ashby.py`, `smartrecruiters.py`, `workable.py`, `oracle.py`, `successfactors.py`, `darwinbox.py`, `keka.py`, `phenom.py`), the shared framework (`base.py`: polite HTTP, robots.txt, dates, India filter, rows) and `registry.py` (names and labels); offline tests in `databricks/tests/ats/` |
+| `databricks/jobs/` | `jobseeker_pipeline.json` (pipeline job), `jobseeker_setup.json` (setup job), `deploy_job.py`, `trigger_job.py`, `sync_user_data.py`, `publish_to_supabase.py` (also records the run history), `record_scrape_report.py`, `record_trigger.py` (all four use `supabase_api.py`; dependencies in `requirements.txt`), `fallback_pipeline.py` (the GitHub fallback), `migrate_user_data.py` (one-off), `test_scrape_report.py`, `test_trigger.py` |
+| `databricks/fallback/` | The GitHub fallback's transform: `clean.py` (the 02 rules), `references.py` + `enrich.py` + `embed.py` (the 03 rules and local role matching), `publish.py` (the merge with app.jobs), `validate.py` (checks against Databricks' own results); offline tests in `databricks/tests/fallback/` |
 | `databricks/notebooks/` | `01_setup` (setup job), pipeline notebooks `02_ingest_silver`, `03_enrich`, `04_gold_cleanup` (+ `_common`, `00_capability_check`) |
 | `.github/workflows/` | `databricks-scrapers.yml` ("ATS Scrapers", every 6 h at :07 UTC: Workday + Greenhouse + the API boards, sync user data, run the pipeline when there are new jobs (or `force`, or daily), record the decision, publish), `linkedin-databricks.yml` (manual runs only: LinkedIn search, then the same pipeline and publish), `publish-supabase.yml` (hourly catch-up publish); `.github/actions/scrape-to-volume` (scrape, upload, record the report) |
 
@@ -126,6 +127,7 @@ python supabase/tests/parity.py                    # Supabase scoring vs the fro
 python databricks/jobs/test_scrape_report.py       # scrape reports, run history, pipeline constants (offline)
 python databricks/jobs/test_trigger.py             # new-job counts, pipeline decisions, their record (offline)
 python -m unittest discover -s databricks/tests/ats -t databricks/tests/ats   # ATS adapters on saved samples (offline)
+python -m unittest discover -s databricks/tests/fallback -t databricks/tests/fallback   # the GitHub fallback (offline)
 ```
 
 ### 2. Environment variables
@@ -182,7 +184,7 @@ is older than the notebooks. Scheduled runs skip the notebooks' "Inspect" cells 
   - `workday`: `workday.py` (Playwright, 90 min limit);
   - `greenhouse`: `greenhouse.py` (boards API, 30 min);
   - `ats`: `ats_scrape.py --all-api` (HTTP only, 90 min): Lever, Ashby, SmartRecruiters, Workable, Oracle Recruiting,
-    SAP SuccessFactors, Darwinbox and Keka. Each ATS that has companies writes `databricks/output/ats/<ats>_<timestamp>.csv`
+    SAP SuccessFactors, Darwinbox, Keka and Phenom. Each ATS that has companies writes `databricks/output/ats/<ats>_<timestamp>.csv`
     (all of them are uploaded), its report, and the run manifest `databricks/output/ats_scrape_manifest.json`. An ATS
     without companies is skipped.
   - `pipeline` runs once all three ended, also when one failed (`if: !cancelled()`): it adds up the scrape jobs'
@@ -205,13 +207,15 @@ is older than the notebooks. Scheduled runs skip the notebooks' "Inspect" cells 
   - **Run it anyway**: Actions → ATS Scrapers → Run workflow with **force** ticked (`workflow_dispatch` input
     `force`, default off) starts the pipeline whatever the counters say, with no 3-hour gap either.
   - Databricks pausing new runs (`FEATURE_DISABLED`, Free Edition over its allowance) stays a warning (decision
-    `paused`): the uploaded files are kept and the next allowed run ingests them.
+    `paused`): the uploaded files are kept and the next allowed run ingests them. Meanwhile the **GitHub fallback**
+    publishes the run's jobs (below), so the feed does not go stale.
   - `record_trigger.py` (`if: always()`, `continue-on-error`, always exits 0) sends the decision (`started`,
-    `started_daily`, `waiting`, `recent`, `paused`, `no_new`, or `failed` when `trigger_job.py` ended without one),
+    `started_daily`, `waiting`, `recent`, `paused`, `no_new`, or `failed` when `trigger_job.py` ended without one;
+    `fallback` when the fallback job published the run's jobs, recorded over that run's row),
     the counters, the run id and its result to `pipeline_record_trigger` (`app.pipeline_triggers`, newest 50).
     Settings → System lists them as "Pipeline decisions", and the app says "Checked 1 h ago · no new jobs" instead of
     "Updated 9 h ago" after a skip.
-  - The seen-key sources are Workday, Greenhouse and the eight API / HTML boards (`04_gold_cleanup`
+  - The seen-key sources are Workday, Greenhouse and the nine API / HTML boards (`04_gold_cleanup`
     `SEEN_KEY_SOURCES`). LinkedIn has no seen keys here: its manual workflow always triggers.
 - **Being polite to the boards**: the API scrapers send an honest User-Agent (`JobSeekerBot/1.0`, with the repository
   link), make one request at a time per host with a delay (or the host's robots.txt `Crawl-delay`), retry 429 / 5xx
@@ -221,7 +225,7 @@ is older than the notebooks. Scheduled runs skip the notebooks' "Inspect" cells 
   comma-separated ATS scraped although their robots.txt disallows the API path, e.g. `smartrecruiters`, whose robots.txt
   allows only LinkedIn's crawler; empty by default, so those companies show "Failing: robots.txt ..."),
   `ATS_MAX_DETAILS_PER_COMPANY` (150), `ATS_MAX_REQUESTS_PER_COMPANY` (600), `ATS_TIME_BUDGET_S` (3600 per ATS; the
-  workflow sets 3000) and `ATS_PARALLEL` (3 ATS at once; the workflow runs all 8 at once, each on its own hosts, so the
+  workflow sets 3000) and `ATS_PARALLEL` (3 ATS at once; the workflow runs all 9 at once, each on its own hosts, so the
   job ends before its 90 min limit: the CSVs are uploaded only after the whole scrape).
 - **Companies**: Settings → Companies takes the company's careers / board link for each ATS and stores what the
   scraper needs (`slug`, `api_url`; `databricks/ats/<ats>.py` `source_columns`, mirrored by `src/utils/atsSources.js`).
@@ -263,6 +267,44 @@ is older than the notebooks. Scheduled runs skip the notebooks' "Inspect" cells 
   `JobSeeeker` job (Jobs API `runs/list`, no compute) to `pipeline_record_runs` (`app.pipeline_runs`, newest 50); a
   failure there only prints a warning. Per-task row counts are not recorded yet (they would need a notebook change).
 
+#### GitHub fallback (while Databricks is paused)
+
+Databricks Free Edition sometimes pauses the whole account for a day or more. The ATS Scrapers workflow then publishes
+the run's scraped jobs itself, so the feed stays fresh; Databricks stays the primary pipeline and takes over again on
+its next run.
+
+- **When**: the `pipeline` job's `Decide on the GitHub fallback` step (`fallback_pipeline.py --check-needed`) says yes
+  when the decision is `paused`, when the Databricks run ended other than `SUCCESS` (`FAILED`, `TIMEDOUT`,
+  `INTERNAL_ERROR`, `CANCELED`, a wait `ERROR`), or when `trigger_job.py` ended without a decision (Databricks
+  unreachable). Not after `no_new`, nor after `TIMEOUT` (the run is still going: the hourly publish picks it up). A
+  manual dispatch with **fallback** ticked forces it (it still never replaces a Databricks row).
+- **What**: the `fallback` job (after `publish`, in the `supabase-publish` concurrency group) downloads this run's
+  `*-csv` artifacts (they exist even when the volume upload failed) and runs `databricks/jobs/fallback_pipeline.py`:
+  the 02 cleaning rules (`databricks/fallback/clean.py`: the same `job_key`, India rule and dedupe; rows without a
+  description wait for a later run), the 03 rules for language, experience, skills and the title scope rules, and role
+  matching with a small CPU embedding model (lexical TF-IDF when the model is unavailable). Jobs Databricks already
+  processed (`config/ats_seen_keys.json`) but did not publish are skipped: Databricks excluded them. Rows carry
+  `role_method = 'fallback'` (the job drawer says "Matched by: quick match (Databricks paused)").
+- **Publish**: `pipeline_publish` + `pipeline_publish_finish` with `manifest.source = 'github_fallback'` and run id
+  `fallback-<run>-<attempt>`: new jobs are inserted, rows Databricks published are never touched (the server refuses
+  that too), earlier fallback rows are re-sent only when their description changed, and jobs past their 7 days leave
+  the snapshot (deleted unless someone tracks them). The finish keeps the reference tables, rebuilds `skill_stats`
+  from the active jobs and refuses to drop a Databricks job that is still within its 7 days. It keeps the Databricks
+  publish it followed in its manifest, and a Databricks snapshot is compared with that one
+  (`app.databricks_publish()`; `pipeline_publish_state` reports it while a fallback publish is live): the hourly
+  `publish-supabase` run sees the pre-pause snapshot as already published instead of undoing the fallback.
+- **Databricks takes over**: the next Databricks run ingests every pause-era CSV still on the volume and its snapshot
+  is newer than the last Databricks one (also when that run ended before the fallback published), so it publishes as
+  usual: every fallback row is rewritten with Databricks' enrichment (its hash differs), and fallback rows gold does
+  not list are deleted (kept if tracked).
+- **Status**: the decision `fallback` replaces the run's `paused` / `failed` row, with the cause and the counts in its
+  message; Settings → System shows "Published by the GitHub fallback" with the last Databricks publish and the last 5
+  fallback publishes. The app's "Updated X ago" follows the fallback publish.
+- **By hand**: `python databricks/jobs/fallback_pipeline.py --csv-dir DIR` (or `--from-volume --since-hours 12` for the
+  landing volume's recent files) with `--dry-run` to see the plan; `--target-db-url-env NAME` calls a scratch
+  database directly (a Supabase-hosted one only with `--dry-run`, read-only); `--report FILE` writes the plan.
+  LinkedIn (manual) has no fallback: its CSVs wait for Databricks.
+
 ### 4. Supabase
 
 1. Run `supabase/multi_user.sql` once in the SQL editor (login, admin role, companies).
@@ -272,7 +314,8 @@ is older than the notebooks. Scheduled runs skip the notebooks' "Inspect" cells 
 
 Service-only RPCs (service role key, used by the GitHub workflows): `pipeline_export_user_data`, `pipeline_publish_state`,
 `pipeline_publish`, `pipeline_publish_finish`, `pipeline_record_scrape` (scrape reports), `pipeline_record_runs`
-(Databricks run history) and `pipeline_record_trigger` (the ATS workflow's pipeline decisions). The admin-only
+(Databricks run history), `pipeline_record_trigger` (the ATS workflow's pipeline decisions) and
+`pipeline_fallback_state` (what the GitHub fallback merges with). The admin-only
 `systemStatus` read combines them with the database size for Settings → System. Notes, follow-up dates, hide reasons, mute rules and feedback stay in Supabase: the user-data export never
 includes them.
 

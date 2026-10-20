@@ -1,0 +1,47 @@
+{
+ "_request": "POST https://careers.siemens-healthineers.com/widgets {\"ddoKey\": \"jobDetail\", \"jobId\": \"P-100804\", \"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"job\", \"deviceType\": \"desktop\"} (recorded 2026-10-19; description cut at 1,500 characters by the research probe)",
+ "jobDetail": {
+  "status": 200,
+  "hits": 1,
+  "data": {
+   "job": {
+    "jobId": "P-100804",
+    "reqId": "P-100804",
+    "jobSeqNo": "SHDSHWUSP100804EXTERNALENGLOBAL",
+    "title": "Software Developer (Python,Django)",
+    "location": "Bengaluru, Karnataka, India",
+    "multi_location": [
+     {
+      "country": "India",
+      "cityState": "Bengaluru, Karnataka",
+      "city": "Bengaluru",
+      "postalCode": null,
+      "latlong": {
+       "lon": 77.59369,
+       "lat": 12.97194
+      },
+      "latitude": "12.97194",
+      "location": "Bengaluru, Karnataka, India",
+      "state": "Karnataka",
+      "cityCountry": "Bengaluru, India",
+      "cityStateCountry": "Bengaluru, Karnataka, India",
+      "stateCountry": "Karnataka, India",
+      "longitude": "77.59369"
+     }
+    ],
+    "country": "India",
+    "postedDate": "2026-10-12T00:00:00.000+0000",
+    "dateCreated": "2026-10-12T09:17:37.338+0000",
+    "jobUpdatedDate": "2026-10-12T09:17:37.338+0000",
+    "applyUrl": null,
+    "type": "Permanent",
+    "category": "Research & Development",
+    "ats": "CRM",
+    "postingStatus": null,
+    "companyName": "Siemens Healthineers",
+    "description": "<strong>Job Requirements </strong><br><p>At Siemens Healthineers, we believe that transformational changes will make it possible to turn today's challenges into opportunities.</p><p>That is why it is our purpose to enable healthcare providers to increase value by Digitalizing Healthcare. Digital Health will empower healthcare providers to transform towards value-based care, ultimately leading to personalized medicine. We bring it together - medical devices, healthcare professionals, and patients.</p><p>To achieve this, we are looking for an enthusiastic developer with the following requirements:</p><p>Understanding and analyzing the requirements of the project.</p><p>Ability to suggest possible solutions for the given requirements.</p><p>Realizing the requirements and implementing them with the highest quality and on time.</p><p>Creation and implementation of unit, integration, sub-system, and system-level test cases.</p><p>Validation of the implemented features.</p><p>General Experience &amp; Skill Set:</p><p>BE / B.Tech / MCA / ME / M.Tech from a reputed university.</p><p>Minimum 3-5 years of modern web development experience as a full-stack developer.</p><p>Experience in Python,Django Kubernetes and Azure .</p><p>Exposure to machine learning frameworks such as NVIDIA Flare and CERN’s Caffeine will be considered an added advantage.</p><p>Hands-on experience with Kubernetes, Docker, and GitOps.</p><p>Experience working with the Microsoft Azure cloud environment, particularly",
+    "descriptionTeaser": "Job Requirements At Siemens Healthineers, we believe that transformational changes will make it possible to turn today's challenges into opportunities.That is why it is our purpose to enable healthcar"
+   }
+  }
+ }
+}

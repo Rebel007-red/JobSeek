@@ -1,0 +1,170 @@
+{
+ "_request": "POST https://careers.cisco.com/widgets {\"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"search-results\", \"deviceType\": \"desktop\", \"ddoKey\": \"refineSearch\", \"from\": 0, \"size\": 100, \"jobs\": true, \"counts\": true, \"all_fields\": [\"country\"], \"keywords\": \"\", \"selected_fields\": {\"country\": [\"India\"]}} (recorded 2026-10-19; first 3 of 309 India jobs kept)",
+ "refineSearch": {
+  "status": 200,
+  "hits": 3,
+  "totalHits": 309,
+  "data": {
+   "jobs": [
+    {
+     "jobId": "2022677",
+     "reqId": "2022677",
+     "jobSeqNo": "CISCISGLOBAL2022677EXTERNALENGLOBAL",
+     "title": "Database Administrator",
+     "location": "Bangalore, India",
+     "multi_location": [
+      "Bangalore, India"
+     ],
+     "city": "Bangalore",
+     "state": "",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-08-27T14:46:41.918+0000",
+     "applyUrl": "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Bangalore-India/Database-Administrator_2022677-1/apply",
+     "type": "Full time",
+     "category": "Information Technology",
+     "descriptionTeaser": "We are seeking a Database Administrator to manage and maintain Oracle Database platforms, ensuring health, security, and availability. You will implement automation, support lifecycle management, and contribute to operational excellence. Ideal candidates have significant Oracle administration experience and strong scripting skills.",
+     "ml_skills": [
+      "oracle database administration",
+      "sql",
+      "pl/sql",
+      "shell scripting",
+      "python",
+      "oracle asm",
+      "rac",
+      "active data guard",
+      "rman",
+      "oem",
+      "oracle 19c",
+      "oracle 23ai",
+      "linux/unix",
+      "automation tools",
+      "ansible",
+      "terraform",
+      "docker",
+      "kubernetes",
+      "oci",
+      "aws",
+      "azure",
+      "monitoring and alerting",
+      "incident management",
+      "high availability",
+      "database migration",
+      "performance tuning",
+      "awr",
+      "ash",
+      "addm",
+      "agile"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": "Onsite Only"
+    },
+    {
+     "jobId": "2011862",
+     "reqId": "2011862",
+     "jobSeqNo": "CISCISGLOBAL2011862EXTERNALENGLOBAL",
+     "title": "Senior Software Engineer (C/C++, Networking, Routing, Security)",
+     "location": "Bangalore, India",
+     "multi_location": [
+      "Bangalore, India"
+     ],
+     "city": "Bangalore",
+     "state": "",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-04-14T16:54:58.350+0000",
+     "applyUrl": "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Bangalore-India/Software-Engineer_2011862/apply",
+     "type": "Full time",
+     "category": "Product and Engineering",
+     "descriptionTeaser": "Join our team as a Senior Software Engineer and help build secure, scalable networking solutions for global connectivity. Leverage your expertise in C/C++, SD-WAN, and embedded Linux to drive innovation in VPN, PKI, and cloud security. Collaborate with top engineers and shape the future of secure, AI-powered infrastructure.",
+     "ml_skills": [
+      "c/c++",
+      "networking concepts",
+      "system design",
+      "tcp/ip",
+      "routing",
+      "distributed systems",
+      "embedded linux software development",
+      "ipsec/ikev2",
+      "pki systems",
+      "certificate lifecycle management",
+      "network security",
+      "sd-wan",
+      "technical direction influence",
+      "project leadership",
+      "technical communication",
+      "yocto",
+      "cloud platform integration",
+      "cryptographic systems",
+      "ai-assisted development tools",
+      "post-quantum cryptography",
+      "network security standards"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": "Hybrid"
+    },
+    {
+     "jobId": "2025187",
+     "reqId": "2025187",
+     "jobSeqNo": "CISCISGLOBAL2025187EXTERNALENGLOBAL",
+     "title": "Customer Experience Customer Success Specialist",
+     "location": "Bangalore, India",
+     "multi_location": [
+      "Bangalore, India"
+     ],
+     "city": "Bangalore",
+     "state": "",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-09-15T17:45:56.502+0000",
+     "applyUrl": "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers/job/Bangalore-India/Customer-Experience-Customer-Success-Specialist_2025187/apply",
+     "type": "Full time",
+     "category": "Customer Experience",
+     "descriptionTeaser": "Join our team as a Customer Experience Customer Success Specialist, where you will drive adoption and business growth by leveraging Cisco technologies and AI-driven insights. You will partner with customers and internal teams to deliver tailored solutions and support successful renewals. Ideal candidates bring strong technical expertise and experience in customer-facing roles within datacentre environments.",
+     "ml_skills": [
+      "service knowledge",
+      "vxlan",
+      "ccdp",
+      "renewals",
+      "ai-driven analytics",
+      "ucs",
+      "intersight",
+      "ccnp",
+      "community event facilitation",
+      "ccie",
+      "customer onboarding",
+      "technical consultative support",
+      "demo setup",
+      "product enhancement",
+      "mentoring",
+      "technical enablement",
+      "cross-functional collaboration",
+      "cisco aci",
+      "application development",
+      "stakeholder management",
+      "technical enablement sessions",
+      "dc automation",
+      "customer engagement",
+      "product knowledge",
+      "customer success",
+      "cisco data center networking",
+      "process improvement"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": "Onsite Only"
+    }
+   ],
+   "aggregations": [
+    {
+     "field": "country",
+     "value": {
+      "India": 309
+     }
+    }
+   ]
+  }
+ }
+}

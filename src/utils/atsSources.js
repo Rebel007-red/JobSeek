@@ -3,7 +3,7 @@
 // Anything that needs a fetch (a vanity career domain, a Workable /j/ job link) is resolved by the scraper when it runs,
 // and its errors show as the company's "Failing" badge.
 //
-// keep in sync: source_columns() of databricks/ats/<type>.py (the answers for the 8 API / HTML boards are pinned by
+// keep in sync: source_columns() of databricks/ats/<type>.py (the answers for the 9 API / HTML boards are pinned by
 // databricks/tests/ats/fixtures/<type>/url_cases.json, read by atsSources.test.js and by the Python tests), board_token()
 // of databricks/greenhouse.py.
 import { SOURCE_LABELS } from './sources.js'
@@ -324,6 +324,30 @@ function keka(value) {
   return { slug: board.tenant, api_url: `https://${board.host}${board.custom ? '' : '/careers'}/api/jobs/${board.portal}/active` }
 }
 
+// --- Phenom People career sites (databricks/ats/phenom.py) ----------------------------------------------------------
+
+// Phenom sites live on the employer's own domain (careers.cisco.com, jobs-ta.pwc.com): any https host is accepted
+// (the scraper checks the page is a Phenom site when it runs), except the hosts of the other ATS the form offers
+const PHENOM_OTHER_ATS = ['myworkdayjobs.com', 'myworkdaysite.com', 'greenhouse.io', 'lever.co', 'ashbyhq.com',
+  'smartrecruiters.com', 'workable.com', 'oraclecloud.com', 'darwinbox.in', 'darwinbox.com', 'keka.com',
+  'successfactors.com', 'successfactors.eu', 'sapsf.com', 'linkedin.com']
+const PHENOM_COUNTRY_RE = /^(?:[a-z]{2}|global)$/
+const PHENOM_LANG_RE = /^[a-z]{2}$/
+const isPhenomOtherAts = (host) => PHENOM_OTHER_ATS.some(base => host === base || host.endsWith(`.${base}`))
+
+function phenom(value) {
+  const text = trimmed(value)
+  if (!text || SPACE_RE.test(text)) return null
+  const parsed = parseUrl(text)
+  if (!parsed || parsed.url.protocol !== 'https:' || !HOST_RE.test(parsed.host)) return null
+  const { host } = parsed
+  if (isPhenomOtherAts(host) || host.endsWith('phenompeople.com')) return null
+  // the locale of the link (/global/en/, /us/en/, /ca/fr/); the host root when it names none; ?keywords= is dropped
+  const [country, lang] = lowerList(parsed.parts)
+  const locale = parsed.parts.length >= 2 && PHENOM_COUNTRY_RE.test(country) && PHENOM_LANG_RE.test(lang)
+  return { slug: host, api_url: locale ? `https://${host}/${country}/${lang}/` : `https://${host}/` }
+}
+
 // --- the form ------------------------------------------------------------------------------------------------------
 
 const label = (type) => SOURCE_LABELS[type] || type
@@ -407,6 +431,18 @@ export const ATS_FIELDS = {
     help: 'A <company>.keka.com/careers link (a job link or a named portal works), or just the company name on keka.com.',
     parse: keka,
   },
+  phenom: {
+    placeholder: 'https://careers.cisco.com/global/en/search-results',
+    help: 'The Phenom career site of the company, on its own domain: its home, search results or a job page (e.g. https://jobs-ta.pwc.com/global/en/search-results). Keywords in the link are ignored: every India job of the site is read, in the language of the link (/global/en/). Phenom often fronts a Workday site: add each employer once, through Phenom or Workday, or its jobs show twice. The scraper checks that the site is a Phenom one when it runs.',
+    parse: phenom,
+    hints: [{
+      test: (value) => /^http:\/\//i.test(trimmed(value)),
+      error: 'Paste the https:// link of the career site',
+    }, {
+      test: (value) => isPhenomOtherAts(parseUrl(trimmed(value))?.host || ''),
+      error: 'This is a link of another ATS: choose that type (e.g. Workday) instead of Phenom',
+    }],
+  },
   linkedin: {
     label: 'Search keywords',
     placeholder: 'e.g. Databricks',
@@ -429,7 +465,7 @@ for (const [type, field] of Object.entries(ATS_FIELDS)) {
 export const ATS_TYPES = Object.keys(ATS_FIELDS)
 
 // The columns to save for value: { slug, api_url } (Workday / LinkedIn: { api_url }), or { error }; null for a type
-// the form does not handle. For the 8 API / HTML boards the answers are pinned by url_cases.json.
+// the form does not handle. For the 9 API / HTML boards the answers are pinned by url_cases.json.
 export function parseAtsSource(type, value) {
   const field = ATS_FIELDS[type]
   if (!field) return null
@@ -457,7 +493,7 @@ const hostOf = (value) => {
 
 // What makes two rows of one type the same board ('' when unknown): the board name for Lever / Ashby /
 // SmartRecruiters / Workable, host + site for Oracle, the host for SuccessFactors, host + company id for Darwinbox,
-// host + portal for Keka, the token for Greenhouse, else the URL / keywords. Stored rows are read through the same
+// host + portal for Keka, host + locale for Phenom (the api_url), the token for Greenhouse, else the URL / keywords. Stored rows are read through the same
 // parser, so a pasted link and a stored API URL of the same board compare equal.
 export function sourceKey(company) {
   const type = company?.ats_type
@@ -498,6 +534,10 @@ export function describeSource(type, columns) {
     case 'oracle': return slug ? `Oracle site ${slug} on ${host}` : `Career page on ${host}: the scraper finds the Oracle site on it when it runs`
     case 'successfactors': return `Career site ${slug}`
     case 'darwinbox': return `Darwinbox site ${host}, company ${slug}`
+    case 'phenom': {
+      const locale = /^https:\/\/[^/]+\/([^/]+)\/([^/]+)\/$/.exec(apiUrl)
+      return locale ? `Phenom career site ${host}, ${locale[1]}/${locale[2]}` : `Phenom career site ${host}, its default language`
+    }
     case 'keka': {
       const portal = /\/api\/jobs\/([^/]+)\/active$/.exec(apiUrl)?.[1] || 'default'
       return host.endsWith('.keka.com') ? `Keka company “${slug}”, portal ${portal}` : `Keka portal on ${host} (own domain), portal ${portal}`

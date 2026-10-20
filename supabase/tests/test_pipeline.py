@@ -164,8 +164,11 @@ class PipelineTest(DbTestCase):
 
     def test_publish_state(self):
         state = self.service("pipeline_publish_state", False)
-        self.assertEqual(set(state), {"run_id", "snapshot_at", "published_at", "counts", "jobs"})
+        self.assertEqual(set(state), {"run_id", "snapshot_at", "published_at", "counts", "jobs", "source", "live_run_id",
+                                      "live_snapshot_at"})
         self.assertEqual(state["jobs"], self.value("SELECT count(*) FROM app.jobs"))
+        # a Databricks publish is live (or none): run_id / snapshot_at are the live ones
+        self.assertEqual((state["run_id"], state["snapshot_at"]), (state["live_run_id"], state["live_snapshot_at"]))
         hashes = self.service("pipeline_publish_state", True)["hashes"]
         self.assertEqual(len(hashes), state["jobs"])
         self.assertIn(KEY["rank1"], hashes)
@@ -456,7 +459,7 @@ class ScrapeReportTest(DbTestCase):
         cases = [
             ({"format": "nope"}, "Unknown report format"),
             ([1], "Unknown report format"),
-            (report(source="phenom"), "Invalid source"),
+            (report(source="icims"), "Invalid source"),
             (report(run={"status": "great"}), "Invalid status"),
             (report(run={"finished_at": "yesterday"}), "Invalid finished_at"),
             (report(run={"finished_at": None}), "Invalid finished_at"),
@@ -488,8 +491,9 @@ class ScrapeReportTest(DbTestCase):
         # app.c_scrape_sources() = databricks/ats/registry.py ALL_SOURCES (src/utils/sql_constants.test.js pins the list)
         sources = self.value("SELECT app.c_scrape_sources()")
         self.assertEqual(sources[:3], ["workday", "greenhouse", "linkedin"])
-        self.assertEqual(len(sources), 11)
-        for source in ("lever", "ashby", "smartrecruiters", "workable", "oracle", "successfactors", "darwinbox", "keka"):
+        self.assertEqual(len(sources), 12)
+        for source in ("lever", "ashby", "smartrecruiters", "workable", "oracle", "successfactors", "darwinbox", "keka",
+                       "phenom"):
             with self.subTest(source=source):
                 self.assertEqual(self.service("pipeline_record_scrape", report(source=source)), {"recorded": True, "companies": 2})
                 self.assertEqual(self.value("SELECT status FROM app.scrape_runs WHERE source = %s AND github_run_id = 'fixture-77'",
@@ -511,7 +515,7 @@ class ScrapeReportTest(DbTestCase):
         with self.assertRaises(psycopg.errors.CheckViolation):
             with self.conn.transaction():
                 self.sql("""INSERT INTO app.scrape_runs (source, github_run_id, finished_at, status)
-                            VALUES ('phenom', 'fixture-c2', now(), 'ok')""")
+                            VALUES ('icims', 'fixture-c2', now(), 'ok')""")
 
     def test_schema_upgrade_replaces_the_old_checks(self):
         # A database from before the ATS scrapers: the old inline CHECK on app.scrape_runs.source and an allow-list CHECK
@@ -523,7 +527,7 @@ class ScrapeReportTest(DbTestCase):
         self.sql("""ALTER TABLE app.scrape_runs ADD CONSTRAINT scrape_runs_source_check
                     CHECK (source IN ('workday', 'greenhouse', 'linkedin'))""")
         self.sql("""CREATE TABLE public.companies (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL,
-                      ats_type text CHECK (ats_type = ANY (ARRAY['workday', 'phenom', 'oracle', 'successfactors',
+                      ats_type text CHECK (ats_type = ANY (ARRAY['workday', 'icims', 'oracle', 'successfactors',
                       'linkedin', 'greenhouse', 'indeed'])), slug text, api_url text,
                       disabled boolean, CONSTRAINT companies_name_check CHECK (name <> ''),
                       CONSTRAINT companies_ats_lower_check CHECK (ats_type = lower(ats_type)))""")
@@ -540,14 +544,251 @@ class ScrapeReportTest(DbTestCase):
         self.assertEqual(self.value("""SELECT pg_get_constraintdef(oid) FROM pg_constraint
                                        WHERE conrelid = 'public.companies'::regclass
                                          AND conname = 'companies_ats_type_check'"""), replaced)
-        for name in ("keka", "smartrecruiters", "lever", "indeed"):  # every source, and the legacy value in use
+        for name in ("keka", "smartrecruiters", "lever", "phenom", "indeed"):  # every source, and the legacy value in use
             self.sql("INSERT INTO public.companies (name, ats_type) VALUES (%s, %s)", (f"Zz Fixture {name} Co", name))
         with self.assertRaises(Exception):
             with self.conn.transaction():  # savepoint: the failed insert rolls back alone
                 self.sql("INSERT INTO public.companies (name, ats_type) VALUES ('Zz Fixture Typo Co', 'lver')")
         with self.assertRaises(Exception):
             with self.conn.transaction():
-                self.sql("INSERT INTO public.companies (name, ats_type) VALUES ('Zz Fixture Retired Co', 'phenom')")
+                self.sql("INSERT INTO public.companies (name, ats_type) VALUES ('Zz Fixture Retired Co', 'icims')")
+
+
+class FallbackPublishTest(DbTestCase):
+    """The GitHub fallback (databricks/jobs/fallback_pipeline.py): pipeline_fallback_state, the overwrite guard in
+    pipeline_publish, the lite finish (manifest.source github_fallback) and how Databricks takes over again."""
+
+    DB_RUN = "fixture-db-0"
+
+    def setUp(self):
+        super().setUp()
+        # a known Databricks publish is live: snapshot a day old, its size = app.jobs now
+        self.sql("""INSERT INTO app.pipeline_status AS ps (id, run_id, snapshot_at, published_at, counts, manifest)
+                    VALUES (1, %s, now() - interval '1 day', now() - interval '23 hours',
+                            jsonb_build_object('jobs', (SELECT count(*) FROM app.jobs)), '{"format": "jobseeker.publish.v1"}')
+                    ON CONFLICT (id) DO UPDATE SET run_id = EXCLUDED.run_id, snapshot_at = EXCLUDED.snapshot_at,
+                      published_at = EXCLUDED.published_at, counts = EXCLUDED.counts, manifest = EXCLUDED.manifest""",
+                 [self.DB_RUN])
+        self.sql("""INSERT INTO app.publish_history (run_id, snapshot_at, published_at, counts)
+                    VALUES (%s, now() - interval '1 day', now() - interval '23 hours', '{"jobs": 1}')""", [self.DB_RUN])
+
+    # --- helpers --------------------------------------------------------------------------------------------------
+
+    def live_keys(self, exclude=()):
+        """{job_key: row_hash} the fallback keeps: every row whose job date is within the lifetime (or unknown)"""
+        rows = self.rows("""SELECT job_key, row_hash FROM app.jobs
+                            WHERE coalesce(coalesce(posted_date, (first_seen_at AT TIME ZONE 'UTC')::date)
+                                           >= current_date - app.c_job_delete_after_days(), true)""")
+        return {k: h for k, h in rows if k not in exclude}
+
+    def fallback_publish(self, run_id, rows, keys, force=False, snapshot_at=None):
+        for seq, start in enumerate(range(0, len(rows), 2)):
+            self.service("pipeline_publish", {"run_id": run_id, "kind": "jobs", "seq": seq, "rows": rows[start:start + 2]})
+        pairs = sorted(keys.items())
+        self.service("pipeline_publish", {"run_id": run_id, "kind": "keys", "seq": 0, "keys": [list(p) for p in pairs]})
+        manifest = {"format": "jobseeker.publish.v1", "source": "github_fallback", "run_id": run_id,
+                    "snapshot_at": snapshot_at or ts(dt.datetime.now(dt.timezone.utc)), "counts": {"jobs": len(pairs)},
+                    "fallback": {"new": len(rows)}}
+        return self.service("pipeline_publish_finish", run_id, manifest, force)
+
+    def fb_row(self, name, **fields):
+        fields.setdefault("role_method", "fallback")
+        return publish_row(_job(name, source="lever", **fields))
+
+    def tables(self):
+        return {name: self.json_rows(f"SELECT * FROM app.{name} ORDER BY 1, 2")
+                for name in ("ref_roles", "ref_skills", "ref_cities", "role_similarity", "custom_roles", "custom_skills")}
+
+    def json_rows(self, query):
+        return self.value(f"SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) FROM ({query}) t")
+
+    # --- tests ----------------------------------------------------------------------------------------------------
+
+    def test_state(self):
+        state = self.service("pipeline_fallback_state")
+        self.assertEqual(set(state), {"format", "run_id", "snapshot_at", "published_at", "source", "counts",
+                                      "databricks_published_at", "today", "delete_after_days", "jobs"})
+        self.assertEqual((state["format"], state["run_id"], state["source"], state["delete_after_days"]),
+                         ("jobseeker.fallback_state.v1", self.DB_RUN, "databricks", 7))
+        self.assertEqual(state["today"], self.value("SELECT current_date::text"))
+        self.assertRegex(state["snapshot_at"], TS_RE)
+        self.assertRegex(state["databricks_published_at"], TS_RE)
+        jobs = {row[0]: row[1:] for row in state["jobs"]}
+        self.assertEqual(len(jobs), self.value("SELECT count(*) FROM app.jobs"))
+        today = self.value("SELECT current_date::text")
+        rank1 = self.value("SELECT row_hash FROM app.jobs WHERE job_key = %s", [KEY["rank1"]])
+        self.assertEqual(jobs[KEY["rank1"]], [rank1, today, False, True, None, True])  # applied by U_OTHER: tracked
+        self.assertEqual(jobs[KEY["inactive_applied"]][5], False)
+        self.assertEqual(jobs[KEY["hidden"]][3], False)  # hidden only: not tracked
+        self.assertEqual(jobs[KEY["old"]][1], (NOW - dt.timedelta(days=10)).date().isoformat())
+        self.assertEqual(jobs[KEY["other_company"]][1], (NOW - dt.timedelta(hours=2)).astimezone(dt.timezone.utc).date().isoformat())
+        with self.assertSqlError("Service role only", "42501"):
+            self.call("pipeline_fallback_state", claims={"role": "authenticated"}, role="service_role")
+
+    def test_a_fallback_batch_never_overwrites_a_databricks_row(self):
+        changed = publish_row({**JOB_BY_NAME["rank1"], "title": "Zz Fixture Changed By Fallback", "role_method": "fallback"})
+        new = self.fb_row("fb_new")
+        result = self.service("pipeline_publish", {"run_id": "fallback-9-1", "kind": "jobs", "seq": 0, "rows": [changed, new]})
+        self.assertEqual((result["accepted"], result["changed"], result["protected"]), (2, 1, 1))
+        self.assertEqual(self.rows("SELECT title, published_run_id FROM app.jobs WHERE job_key = %s", [KEY["rank1"]]),
+                         [("Zz Fixture Senior Data Engineer", None)])
+        self.assertEqual(self.value("SELECT published_run_id FROM app.jobs WHERE job_key = %s", [new["job_key"]]), "fallback-9-1")
+        # a later fallback run may rewrite its own row
+        newer = self.fb_row("fb_new", description="Fixture job fb_new, longer text")
+        result = self.service("pipeline_publish", {"run_id": "fallback-9-2", "kind": "jobs", "seq": 0, "rows": [newer]})
+        self.assertEqual((result["changed"], result["protected"]), (1, 0))
+        state = {row[0]: row[1:] for row in self.service("pipeline_fallback_state")["jobs"]}
+        self.assertEqual(state[new["job_key"]][2], True)
+        self.assertEqual(state[new["job_key"]][4], hashlib.md5(b"Fixture job fb_new, longer text").hexdigest())
+        # Databricks rewrites it like any row (its batches report no protected count)
+        databricks = publish_row(_job("fb_new", source="lever", role_method="embedding"))
+        result = self.service("pipeline_publish", {"run_id": "fixture-db-1", "kind": "jobs", "seq": 0, "rows": [databricks]})
+        self.assertEqual(result, {"kind": "jobs", "seq": 0, "accepted": 1, "changed": 1})
+        self.assertEqual(self.value("SELECT published_run_id FROM app.jobs WHERE job_key = %s", [new["job_key"]]), "fixture-db-1")
+        result = self.service("pipeline_publish", {"run_id": "fallback-9-3", "kind": "jobs", "seq": 0, "rows": [newer]})
+        self.assertEqual((result["changed"], result["protected"]), (0, 1))
+
+    def test_lite_finish(self):
+        before = self.tables()
+        new = self.fb_row("fb_new", skills=["Zz Fixture Spark", "Zz Fixture Brand", " zz fixture brand "],
+                          skill_groups=["Zz Fixture Cloud", ""])
+        keys = {**self.live_keys(), new["job_key"]: new["h"]}
+        self.assertNotIn(KEY["old"], keys)  # 10 days old: past the lifetime
+        self.assertNotIn(KEY["inactive_applied"], keys)  # 20 days old, tracked
+        result = self.fallback_publish("fallback-5-1", [new], keys)
+        self.assertEqual((result["run_id"], result["source"], result["derivations_refreshed"]), ("fallback-5-1", "github_fallback", 0))
+        self.assertGreaterEqual(result["deleted_jobs"], 1)
+        self.assertGreaterEqual(result["kept_tracked_not_in_snapshot"], 1)
+        self.assertEqual(self.value("SELECT count(*) FROM app.jobs WHERE job_key = %s", [KEY["old"]]), 0)
+        self.assertEqual(self.rows("SELECT is_active FROM app.jobs WHERE job_key = %s", [KEY["inactive_applied"]]), [(False,)])
+        # the reference tables, role similarity and custom roles stay as Databricks published them
+        self.assertEqual(self.tables(), before)
+        # skill_stats: rebuilt from the active jobs with 04_gold_cleanup's formula (lower(trim()), once per job)
+        active = self.value("SELECT count(*) FROM app.jobs WHERE coalesce(is_active, true)")
+        self.assertEqual(result["skill_stats_rebuilt"], self.value("SELECT count(*) FROM app.skill_stats"))
+        brand = self.rows("SELECT jobs, idf FROM app.skill_stats WHERE skill = 'zz fixture brand'")
+        self.assertEqual(brand[0][0], 1)
+        self.assertAlmostEqual(brand[0][1], __import__("math").log(1 + active / 1), places=12)
+        spark_jobs = self.value("""SELECT count(*) FROM app.jobs WHERE coalesce(is_active, true)
+                                   AND 'zz fixture spark' = ANY (skill_keys)""")
+        self.assertEqual(self.value("SELECT jobs FROM app.skill_stats WHERE skill = 'zz fixture spark'"), spark_jobs)
+        self.assertEqual(self.value("SELECT count(*) FROM app.skill_stats WHERE skill = ''"), 0)
+        # recorded as a fallback publish; the status reads say so
+        self.assertEqual(self.value("SELECT source FROM app.publish_history WHERE run_id = 'fallback-5-1'"), "github_fallback")
+        self.assertEqual(self.value("SELECT source FROM app.publish_history WHERE run_id = %s", [self.DB_RUN]), "databricks")
+        status = self.read("status")[0]
+        self.assertEqual((status["run_id"], status["source"], status["jobs"]), ("fallback-5-1", "github_fallback", len(keys)))
+        publish = self.read("systemStatus", uid=U_ADMIN, admin=True)[0]["publish"]
+        self.assertEqual((publish["source"], publish["run_id"]), ("github_fallback", "fallback-5-1"))
+        self.assertEqual(publish["databricks_published_at"],
+                         self.value("SELECT to_jsonb(max(published_at)) #>> '{}' FROM app.publish_history WHERE source = 'databricks'"))
+        self.assertEqual([(f["run_id"], f["jobs"], f["upserted"]) for f in publish["fallback_publishes"]],
+                         [("fallback-5-1", len(keys), 1)])
+        self.assertEqual(self.service("pipeline_fallback_state")["source"], "github_fallback")
+        # the fallback's manifest keeps the Databricks publish it followed; publish_to_supabase.py compares with that one
+        record = self.value("SELECT manifest -> 'databricks' FROM app.pipeline_status WHERE id = 1")
+        self.assertEqual(record["run_id"], self.DB_RUN)
+        state = self.service("pipeline_publish_state", False)
+        self.assertEqual((state["run_id"], state["snapshot_at"], state["published_at"]),
+                         (self.DB_RUN, record["snapshot_at"], record["published_at"]))
+        self.assertEqual((state["live_run_id"], state["source"]), ("fallback-5-1", "github_fallback"))
+        # a second fallback publish carries the same record on
+        self.fallback_publish("fallback-5-2", [], self.live_keys())
+        self.assertEqual(self.value("SELECT manifest -> 'databricks' FROM app.pipeline_status WHERE id = 1"), record)
+        self.assertEqual(self.service("pipeline_publish_state", False)["run_id"], self.DB_RUN)
+        # finishing again is a no-op
+        manifest = {"format": "jobseeker.publish.v1", "source": "github_fallback", "run_id": "fallback-5-2",
+                    "snapshot_at": ts(NOW), "counts": {"jobs": 0}}
+        self.assertTrue(self.service("pipeline_publish_finish", "fallback-5-2", manifest, False)["already_published"])
+
+    def test_lite_finish_guards(self):
+        live = self.live_keys()
+        with self.assertSqlError("The fallback snapshot leaves out 1 Databricks jobs that are still within 7 days; pass force"):
+            self.fallback_publish("fallback-6-1", [], {k: h for k, h in live.items() if k != KEY["rank2"]})
+        manifest = {"format": "jobseeker.publish.v1", "run_id": "fallback-6-2", "snapshot_at": ts(NOW), "counts": {"jobs": 0}}
+        with self.assertSqlError("A GitHub fallback publish needs both run_id fallback-* and manifest.source github_fallback"):
+            self.service("pipeline_publish_finish", "fallback-6-2", manifest, False)
+        manifest = {**manifest, "run_id": "fixture-6-3", "source": "github_fallback"}
+        with self.assertSqlError("A GitHub fallback publish needs both run_id fallback-* and manifest.source github_fallback"):
+            self.service("pipeline_publish_finish", "fixture-6-3", manifest, False)
+        # a long pause: most of the feed past its 7 days is not a shrink for the lite finish (the size guard would refuse)
+        self.sql("UPDATE app.pipeline_status SET counts = jsonb_build_object('jobs', 10 * (SELECT count(*) FROM app.jobs))")
+        self.assertEqual(self.fallback_publish("fallback-6-4", [], live)["run_id"], "fallback-6-4")
+        # force still overrides the lifetime guard
+        rank2_missing = {k: h for k, h in self.live_keys().items() if k != KEY["rank2"]}
+        self.assertEqual(self.fallback_publish("fallback-6-5", [], rank2_missing, force=True)["run_id"], "fallback-6-5")
+
+    def test_databricks_takes_over_again(self):
+        new = self.fb_row("fb_only")
+        kept = self.fb_row("fb_kept")
+        fallback_at = dt.datetime.now(dt.timezone.utc)
+        self.fallback_publish("fallback-7-1", [new, kept], {**self.live_keys(), new["job_key"]: new["h"], kept["job_key"]: kept["h"]},
+                              snapshot_at=ts(fallback_at))
+        snap = {
+            "keys": {k: h for k, h in self.rows("SELECT job_key, row_hash FROM app.jobs")},
+            **{kind: self.json_rows(query) for kind, query in (
+                ("skill_stats", "SELECT skill, jobs, idf FROM app.skill_stats"),
+                ("role_similarity", "SELECT role_a, role_b, sim FROM app.role_similarity"),
+                ("ref_roles", "SELECT role_title, category, in_scope FROM app.ref_roles"),
+                ("ref_skills", "SELECT skill, skill_group, aliases FROM app.ref_skills"),
+                ("ref_cities", "SELECT alias, city, state FROM app.ref_cities"),
+                ("custom_roles", "SELECT role_title, status, category, description, duplicate_of, first_user, checked_by, "
+                                 "created_at, checked_at, attempts FROM app.custom_roles"),
+                ("custom_skills", "SELECT skill, first_user, created_at FROM app.custom_skills"))},
+        }
+        # Databricks' snapshot rewrites fb_kept with its own enrichment and does not list fb_only
+        rewritten = publish_row(_job("fb_kept", source="lever", role_method="embedding", role_title="Zz Fixture Data Engineer"))
+        del snap["keys"][new["job_key"]]
+        snap["keys"][rewritten["job_key"]] = rewritten["h"]
+
+        def databricks(run_id, snapshot_at, rows, keys):
+            if rows:
+                self.service("pipeline_publish", {"run_id": run_id, "kind": "jobs", "seq": 0, "rows": rows})
+            pairs = sorted(keys.items())
+            self.service("pipeline_publish", {"run_id": run_id, "kind": "keys", "seq": 0, "keys": [list(p) for p in pairs]})
+            for kind in ("skill_stats", "role_similarity", "ref_roles", "ref_skills", "ref_cities", "custom_roles", "custom_skills"):
+                self.service("pipeline_publish", {"run_id": run_id, "kind": kind, "seq": 0, "rows": snap[kind]})
+            counts = {kind: len(snap[kind]) for kind in snap if kind != "keys"}
+            counts["jobs"] = len(pairs)
+            return {"format": "jobseeker.publish.v1", "run_id": run_id, "snapshot_at": snapshot_at, "counts": counts}
+
+        # the hourly publisher sees the pre-pause snapshot as already published (pipeline_publish_state reports the
+        # Databricks publish of record while the fallback is live), and a snapshot older than that one is refused
+        record_snapshot = self.value("SELECT snapshot_at FROM app.publish_history WHERE run_id = %s", [self.DB_RUN])
+        state = self.service("pipeline_publish_state", False)
+        self.assertEqual((state["run_id"], state["snapshot_at"]), (self.DB_RUN, ts(record_snapshot)))
+        older = databricks("fixture-db-old", ts(record_snapshot - dt.timedelta(minutes=5)), [],
+                           {**snap["keys"], kept["job_key"]: kept["h"]})
+        with self.assertRaises(Exception) as caught:
+            self.service("pipeline_publish_finish", "fixture-db-old", older, False)
+        self.assertIn("is older than the published snapshot", str(caught.exception))
+        # a Databricks run that ended after the last Databricks publish replaces the fallback publish, also when it ended
+        # before the fallback published: it rewrites the fallback row and drops the fallback-only one
+        newer = databricks("fixture-db-new", ts(fallback_at - dt.timedelta(minutes=30)), [rewritten], snap["keys"])
+        result = self.service("pipeline_publish_finish", "fixture-db-new", newer, False)
+        self.assertNotIn("source", result)
+        self.assertEqual(self.value("SELECT count(*) FROM app.jobs WHERE job_key = %s", [new["job_key"]]), 0)
+        self.assertEqual(self.rows("SELECT role_method, published_run_id FROM app.jobs WHERE job_key = %s", [kept["job_key"]]),
+                         [("embedding", "fixture-db-new")])
+        self.assertEqual(self.read("status")[0]["source"], "databricks")
+        self.assertEqual(self.value("SELECT source FROM app.publish_history WHERE run_id = 'fixture-db-new'"), "databricks")
+        state = self.service("pipeline_publish_state", False)
+        self.assertEqual((state["run_id"], state["live_run_id"], state["source"]), ("fixture-db-new",) * 2 + ("databricks",))
+        # a later fallback publish is compared with the live snapshot: it must be newer than fixture-db-new's
+        self.assertIsNone(self.value("SELECT manifest -> 'databricks' FROM app.pipeline_status WHERE id = 1"))
+
+    def test_decision_fallback_replaces_the_runs_paused_row(self):
+        doc = {"format": "jobseeker.trigger_report.v1", "github_run_id": "fixture-fb-1", "github_run_attempt": 1,
+               "workflow": "ATS Scrapers", "event": "schedule", "decided_at": ts(NOW), "decision": "paused",
+               "forced": False, "uploaded_files": 3, "new_files": 2, "new_jobs": 40, "run_id": None, "result": "PAUSED",
+               "message": None}
+        self.service("pipeline_record_trigger", doc)
+        self.service("pipeline_record_trigger", {**doc, "decision": "fallback",
+                                                 "message": "Databricks paused (FEATURE_DISABLED); the GitHub fallback published 40 new jobs"})
+        self.assertEqual(self.rows("SELECT decision, result, new_jobs, message FROM app.pipeline_triggers WHERE github_run_id = 'fixture-fb-1'"),
+                         [("fallback", "PAUSED", 40, "Databricks paused (FEATURE_DISABLED); the GitHub fallback published 40 new jobs")])
+        # "Checked · no new jobs" is only for no_new: after a fallback, "Updated X ago" shows
+        self.assertIsNone(self.read("status")[0]["checked_at"])
 
 
 SCHEMA_SQL = (ROOT / "supabase" / "app_schema.sql").read_text(encoding="utf-8")

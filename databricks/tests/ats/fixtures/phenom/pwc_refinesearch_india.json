@@ -1,0 +1,133 @@
+{
+ "_request": "POST https://jobs-ta.pwc.com/widgets {\"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"search-results\", \"deviceType\": \"desktop\", \"ddoKey\": \"refineSearch\", \"from\": 0, \"size\": 100, \"jobs\": true, \"counts\": true, \"all_fields\": [\"country\"], \"keywords\": \"\", \"selected_fields\": {\"country\": [\"India\"]}} (recorded 2026-10-19; first 3 of 946 India jobs kept)",
+ "refineSearch": {
+  "status": 200,
+  "hits": 3,
+  "totalHits": 946,
+  "data": {
+   "jobs": [
+    {
+     "jobId": "738102WD",
+     "reqId": "738102WD",
+     "jobSeqNo": "PACPACGLOBAL738102WDEXTERNALENGLOBAL",
+     "title": "Manager_Deals Strategy",
+     "location": "Bangalore, India",
+     "multi_location": [
+      "Bangalore, India"
+     ],
+     "city": "Bangalore",
+     "state": "Karnātaka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-06-18T12:55:36.543+0000",
+     "applyUrl": "https://pwc.wd3.myworkdayjobs.com/CRM_Experienced_Careers_Site/job/Bangalore/Manager-Deals-Strategy_738102WD/apply",
+     "type": "Full time",
+     "category": "Deals, Mergers and Acquisitions",
+     "descriptionTeaser": "We are looking for a Manager in Deals Strategy to lead a dynamic team within our Advisory Acceleration Centre, shaping M&A strategies for private equity and corporate clients. Drive growth through strategic planning and execution, and mentor junior staff. Ideal for experienced professionals with strong leadership and M&A expertise.",
+     "ml_skills": [
+      "due diligence",
+      "client interactions",
+      "commercial due diligence",
+      "go to market",
+      "health care",
+      "deal strategy",
+      "tmt",
+      "private equity",
+      "strategy development",
+      "storytelling",
+      "intellectual property",
+      "complex transactions",
+      "visual analytics",
+      "tableau",
+      "mergers and acquisitions"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "738098WD",
+     "reqId": "738098WD",
+     "jobSeqNo": "PACPACGLOBAL738098WDEXTERNALENGLOBAL",
+     "title": "Senior Associate - Deals Advisory - Deals Strategy",
+     "location": "Bangalore, India",
+     "multi_location": [
+      "Bangalore, India"
+     ],
+     "city": "Bangalore",
+     "state": "Karnātaka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-06-18T12:55:36.519+0000",
+     "applyUrl": "https://pwc.wd3.myworkdayjobs.com/CRM_Experienced_Careers_Site/job/Bangalore/Senior-Associate---Deals-Advisory---Deals-Strategy_738098WD/apply",
+     "type": "Full time",
+     "category": "Deals, Mergers and Acquisitions",
+     "descriptionTeaser": "We are recruiting a Senior Associate in Deals Advisory - Deals Strategy to provide strategic insights and solutions for our diverse client portfolio. Engage directly with clients, analyse complex business scenarios, and develop impactful strategies. Ideal for candidates with at least 2 years' experience and strong analytical skills.",
+     "ml_skills": [
+      "cdd",
+      "go to market",
+      "develop",
+      "data visualization",
+      "secondary research",
+      "quality",
+      "excel",
+      "learning",
+      "complex transactions",
+      "project management",
+      "technical expertise",
+      "technical standards",
+      "data",
+      "google charts",
+      "deal strategy",
+      "lead",
+      "intellectual property",
+      "pwc",
+      "tableau",
+      "project management skills",
+      "automation solutions",
+      "mergers and acquisitions"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "724161WD",
+     "reqId": "724161WD",
+     "jobSeqNo": "PACPACGLOBAL724161WDEXTERNALENGLOBAL",
+     "title": "Senior Associate - Deals Advisory - M&A Ops (Sector: Consumer & Retail)",
+     "location": "Bangalore, India",
+     "multi_location": [
+      "Bangalore, India"
+     ],
+     "city": "Bangalore",
+     "state": "Karnātaka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-04-24T08:20:36.745+0000",
+     "applyUrl": "https://pwc.wd3.myworkdayjobs.com/CRM_Experienced_Careers_Site/job/Kolkata-AC---Bangalore-Quay---Bagmane-Tech-Park-KSDC/Senior-Associate---Deals-Advisory---M-A-Ops--Sector--Consumer---Retail-_724161WD/apply",
+     "type": "Full time",
+     "category": "Other",
+     "descriptionTeaser": "We are seeking a Senior Associate - Deals Advisory to provide strategic advice and support in mergers and acquisitions, divestitures, and restructuring. You will analyse market trends, assess business opportunities, and develop frameworks to guide clients. Ideal candidates have experience in M&A or management consulting within consumer, retail, or leisure sectors.",
+     "ml_skills": [
+      "deal execution support  operational dd analysis support value creation & synergy analysis integration planning support day 1 readiness work products carve-out support tasks",
+      "consumer value chain understanding  consumer/retail/leisure operating model basics cost drivers & kpi analysis process improvement mindset",
+      "delivery & stakeholders  stakeholder coordination & communication attention to detail & quality working under time pressure structured problem solving",
+      "analytics  excel-based analysis data analytics: alteryx / power bi / tableau"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    }
+   ],
+   "aggregations": [
+    {
+     "field": "country",
+     "value": {
+      "India": 946
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "_request": "POST https://jobs-ta.pwc.com/widgets {\"ddoKey\": \"jobDetail\", \"jobId\": \"738102WD\", \"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"job\", \"deviceType\": \"desktop\"} (recorded 2026-10-19; description cut at 1,500 characters by the research probe)",
+ "jobDetail": {
+  "status": 200,
+  "hits": 1,
+  "data": {
+   "job": {
+    "jobId": "738102WD",
+    "reqId": "738102WD",
+    "jobSeqNo": "PACPACGLOBAL738102WDEXTERNALENGLOBAL",
+    "title": "Manager_Deals Strategy",
+    "location": "Bangalore, India",
+    "multi_location": [
+     {
+      "country": "India",
+      "cityState": "Bangalore",
+      "cityLocal": "",
+      "address": "NA, Bangalore- 560093, Karnātaka, India",
+      "city": "Bangalore",
+      "postalCode": "560093",
+      "latlong": {
+       "lon": 77.59369,
+       "lat": 12.97194
+      },
+      "latitude": "12.97194",
+      "stateCountry": "India",
+      "locationId": "Bangalore_JPL",
+      "location": "Bangalore, India",
+      "state": "Karnātaka",
+      "cityCountry": "Bangalore, India",
+      "cityStateCountry": "Bangalore, India",
+      "mapQueryLocation": "NA, Bangalore- 560093, Karnātaka, India",
+      "longitude": "77.59369"
+     }
+    ],
+    "country": "India",
+    "postedDate": "2026-10-12T00:00:00.000+0000",
+    "dateCreated": "2026-06-18T12:55:36.543+0000",
+    "jobUpdatedDate": "2026-10-12T12:20:06.595+0000",
+    "applyUrl": "https://pwc.wd3.myworkdayjobs.com/CRM_Experienced_Careers_Site/job/Bangalore/Manager-Deals-Strategy_738102WD/apply",
+    "type": "Full time",
+    "category": "Deals, Mergers and Acquisitions",
+    "ats": "WORKDAY",
+    "postingStatus": "Open",
+    "companyName": "PwC Acceleration Centres",
+    "description": "<p>The Opportunity<br /><br />Join our Acceleration Center India and help shape the future of business for our diverse client portfolio across geographies and jurisdictions. You’ll work at the heart of global teams across Advisory, Assurance, Tax and Business Services—solving real client challenges through connected collaboration. We’ll help you grow your skills so you can go further. With hands-on learning, cutting-edge tools and an inclusive culture, this is your opportunity to do inspiring work that makes a difference—every day.<br /><br />As a Manager in Deals Strategy, you will lead a dynamic team within our Advisory Acceleration Center, supporting the US-based Deals Strategy practice. You will play a pivotal role in shaping the M&A landscape by guiding private equity and corporate clients in developing investment perspectives and value creation strategies. This role involves supporting clients with substantial assets under management and publicly traded companies, driving growth through strategic planning and execution.<br /><br />As a Manager, you will leverage your leadership skills to mentor junior staff and manage client accounts, focusing on strategic planning and execution. You are accountable for project success, maintaining standards, and inspiring your team to deliver quality. You will identify opportunities that contribute to the success of our firm, embracing technology and innovation to enhance delivery. Your role is crucial in fostering meaningful client re",
+    "descriptionTeaser": "The OpportunityJoin our Acceleration Center India and help shape the future of business for our diverse client portfolio across geographies and jurisdictions. You’ll work at the heart of global teams "
+   }
+  }
+ }
+}

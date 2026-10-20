@@ -299,6 +299,9 @@ CREATE TABLE IF NOT EXISTS app.publish_history (
   kept_tracked bigint,
   pruned_state bigint
 );
+-- Who published it: 'databricks' (publish_to_supabase.py) or 'github_fallback' (databricks/jobs/fallback_pipeline.py,
+-- the ATS Scrapers workflow's fallback while Databricks is paused); pipeline_publish_finish sets it from manifest.source
+ALTER TABLE app.publish_history ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'databricks';
 
 -- Databricks job runs from the Jobs API (publish_to_supabase.py record_runs; newest 50 by started_at)
 CREATE TABLE IF NOT EXISTS app.pipeline_runs (
@@ -320,7 +323,7 @@ COMMENT ON COLUMN app.pipeline_runs.tasks IS '[{task_key, state, result, started
 -- (with the same body); here because the CHECK on app.scrape_runs.source calls it.
 CREATE OR REPLACE FUNCTION app.c_scrape_sources() RETURNS text[] LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT ARRAY[
   'workday', 'greenhouse', 'linkedin', 'lever', 'ashby', 'smartrecruiters', 'workable', 'oracle', 'successfactors',
-  'darwinbox', 'keka'
+  'darwinbox', 'keka', 'phenom'
 ]::text[] $$;
 
 -- One row per scraper run (record_scrape_report.py; newest 30 per source)
@@ -470,7 +473,7 @@ COMMENT ON TABLE app.user_activity_day IS 'Daily activity counters per user and 
 -- keep in sync: databricks/jobs/record_trigger.py DECISIONS (pinned by databricks/jobs/test_trigger.py). Defined in
 -- app_api.sql too (with the same body); here because the CHECK on app.pipeline_triggers.decision calls it.
 CREATE OR REPLACE FUNCTION app.c_trigger_decisions() RETURNS text[] LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT ARRAY[
-  'started', 'started_daily', 'waiting', 'recent', 'paused', 'no_new', 'failed'
+  'started', 'started_daily', 'waiting', 'recent', 'paused', 'no_new', 'failed', 'fallback'
 ]::text[] $$;
 
 -- One row per pipeline decision of the ATS Scrapers workflow (databricks/jobs/record_trigger.py; newest 50 kept):

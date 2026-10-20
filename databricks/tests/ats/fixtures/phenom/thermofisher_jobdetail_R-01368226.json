@@ -1,0 +1,51 @@
+{
+ "_request": "POST https://jobs.thermofisher.com/widgets {\"ddoKey\": \"jobDetail\", \"jobId\": \"R-01368226\", \"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"job\", \"deviceType\": \"desktop\"} (recorded 2026-10-19; description cut at 1,500 characters by the research probe)",
+ "jobDetail": {
+  "status": 200,
+  "hits": 1,
+  "data": {
+   "job": {
+    "jobId": "R-01368226",
+    "reqId": "R-01368226",
+    "jobSeqNo": "TFSCGLOBALR01368226EXTERNALENGLOBAL",
+    "title": "Validation Analyst",
+    "location": "Bengaluru, Karnātaka, India",
+    "multi_location": [
+     {
+      "country": "India",
+      "cityState": "Bengaluru, Karnātaka",
+      "address": "1 Job Posting, Bengaluru- 560 011, Karnātaka, India",
+      "city": "Bengaluru",
+      "postalCode": "560 011",
+      "latlong": {
+       "lon": 77.59369,
+       "lat": 12.97194
+      },
+      "latitude": "12.97194",
+      "cityStateZipCode": "Bengaluru, Karnātaka, 560 011",
+      "stateCountry": "Karnātaka, India",
+      "locationId": "Bengaluru_ India_JPL",
+      "location": "Bengaluru, Karnātaka, India",
+      "state": "Karnātaka",
+      "cityCountry": "Bengaluru, India",
+      "cityStateCountry": "Bengaluru, Karnātaka, India",
+      "mapQueryLocation": "Bengaluru, Karnātaka, India",
+      "longitude": "77.59369"
+     }
+    ],
+    "country": "India",
+    "postedDate": "2026-10-12T00:00:00.000+0000",
+    "dateCreated": "2026-09-26T14:47:15.538+0000",
+    "jobUpdatedDate": "2026-10-13T00:10:18.369+0000",
+    "applyUrl": "https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers/job/Bengaluru-India/Validation-Analyst_R-01368226/apply",
+    "type": "Full time",
+    "category": "Operations",
+    "ats": "WORKDAY",
+    "postingStatus": "OPEN",
+    "companyName": "Thermo Fisher Scientific",
+    "description": "<p style=\"text-align:left\"><b>Work Schedule</b></p>Standard (Mon-Fri)<p style=\"text-align:inherit\"></p><p style=\"text-align:left\"><b>Environmental Conditions</b></p>Office<p style=\"text-align:inherit\"></p><p style=\"text-align:left\"><b><u>Job Description</u></b></p><p style=\"text-align:inherit\"></p><div><div><p><b><span>Qualifi</span><span>c</span><span>a</span><span>t</span><span>i</span><span>o</span><span>n</span><span>s:</span></b><span> </span></p></div><div><p><span> </span></p></div><div><p><u><span>E</span><span>du</span><span>c</span><span>a</span><span>tion</span><span> </span><span>a</span><span>n</span><span>d</span><span> </span><span>E</span><span>xp</span><span>e</span><span>ri</span><span>e</span><span>nc</span><span>e</span><span>:</span></u><span> </span></p></div><div><p><span> </span></p></div><div><p><span><span>Bachelor&#39;s degree or equivalent and relevant formal academic / vocational qualification</span></span><span> </span></p></div><div><p><span> </span></p></div><div><p><span><span>Previous experience that provides the knowledge, skills, and abilities to perform the job (comparable to 3&#43; years).</span></span><span> </span></p></div><div><p><span> </span></p></div><div><p><i><span>In</span><span> </span><span>s</span><span>o</span><span>m</span><span>e</span><span> </span><span>c</span><span>as</span><span>e</span><span>s,</span><span> an</span><span> </span><span>e</span><span>q</span><span>u</span><span>ival</span><span>e</span><span>n</span><",
+    "descriptionTeaser": "Work ScheduleStandard (Mon-Fri)Environmental ConditionsOfficeJob DescriptionQualifications:  Education and Experience:  Bachelor's degree or equivalent and relevant formal academic / vocational qualif"
+   }
+  }
+ }
+}

@@ -212,6 +212,9 @@ test('track release: stage groups, No reply, check-in and funnel constants match
     read_summary: ['reply_statuses', 'funnel_top'],
     filtered_jobs: ['open_statuses', 'finished_statuses'],
     pipeline_record_trigger: ['trigger_decisions', 'trigger_keep'],
+    // the GitHub fallback's 7-day window and its lite finish guard use the job lifetime, not a copy of it
+    pipeline_fallback_state: ['job_delete_after_days'],
+    pipeline_publish_finish: ['job_delete_after_days'],
   }
   for (const [name, list] of Object.entries(uses)) {
     const prefix = name.startsWith('pipeline_') ? 'public' : 'app'
@@ -224,7 +227,7 @@ test('track release: stage groups, No reply, check-in and funnel constants match
 
 test('pipeline decisions: app.c_trigger_decisions() in both SQL files = record_trigger.py, the daily floor = trigger_job.py', () => {
   const decisions = textArray('trigger_decisions')
-  assert.deepEqual(decisions, ['started', 'started_daily', 'waiting', 'recent', 'paused', 'no_new', 'failed'])
+  assert.deepEqual(decisions, ['started', 'started_daily', 'waiting', 'recent', 'paused', 'no_new', 'failed', 'fallback'])
   const inSchema = /CREATE OR REPLACE FUNCTION app\.c_trigger_decisions\(\)[^$]*\$\$\s*SELECT\s+ARRAY\[([\s\S]*?)\]::text\[\]\s*\$\$;/.exec(SCHEMA)
   assert.ok(inSchema, 'app.c_trigger_decisions() missing from app_schema.sql (the CHECK on app.pipeline_triggers.decision calls it)')
   assert.deepEqual(quoted(inSchema[1]), decisions)

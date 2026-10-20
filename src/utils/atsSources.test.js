@@ -8,7 +8,7 @@ import { ATS_FIELDS, ATS_TYPES, describeSource, greenhouseBoardToken, parseAtsSo
 import { SCRAPE_SOURCES } from './sources.js'
 
 const FIXTURES = new URL('../../databricks/tests/ats/fixtures/', import.meta.url)
-const BOARD_TYPES = ['lever', 'ashby', 'smartrecruiters', 'workable', 'oracle', 'successfactors', 'darwinbox', 'keka']
+const BOARD_TYPES = ['lever', 'ashby', 'smartrecruiters', 'workable', 'oracle', 'successfactors', 'darwinbox', 'keka', 'phenom']
 
 function cases(type) {
   const file = new URL(`${type}/url_cases.json`, FIXTURES)
@@ -29,7 +29,7 @@ test('the form offers every scrape source, LinkedIn last', () => {
   }
   assert.match(ATS_FIELDS.linkedin.help, /Only searched when the LinkedIn workflow is run by hand/)
   assert.equal(ATS_FIELDS.lever.label, 'Lever careers / board link')
-  assert.equal(parseAtsSource('phenom', 'x'), null)
+  assert.equal(parseAtsSource('icims', 'x'), null)
 })
 
 for (const type of BOARD_TYPES) {
@@ -59,6 +59,9 @@ test('rejections say what to paste', () => {
   assert.match(parseAtsSource('successfactors', 'https://career44.sapsf.com/career?company=birlasoftl').error, /company's own careers site/)
   assert.match(parseAtsSource('oracle', 'http://careers.honeywell.com/en/sites/Honeywell').error, /https:\/\//)
   assert.match(parseAtsSource('keka', '').error, /Keka careers \/ board link/)
+  assert.match(parseAtsSource('phenom', 'http://careers.cisco.com/global/en').error, /https:\/\//)
+  assert.match(parseAtsSource('phenom', 'https://cisco.wd5.myworkdayjobs.com/en-US/Cisco_Careers').error, /another ATS/)
+  assert.match(parseAtsSource('phenom', 'Cisco').error, /Paste the Phenom careers \/ board link, e\.g\. https:\/\/careers\.cisco\.com/)
 })
 
 test('dedupe keys: case and link form do not make a second row', () => {
@@ -69,6 +72,9 @@ test('dedupe keys: case and link form do not make a second row', () => {
   assert.equal(key('successfactors', 'https://jobs.cargill.com/search/?q='), key('successfactors', 'Jobs.Cargill.com'))
   assert.equal(key('keka', 'https://hr.keka.com/careers/jobdetails/1'), key('keka', 'hr'))
   assert.notEqual(key('keka', 'https://acme.keka.com/careers/campus/'), key('keka', 'acme'))
+  assert.equal(key('phenom', 'https://careers.cisco.com/global/en/job/2013158/x'),
+    key('phenom', 'https://Careers.Cisco.com/global/en/search-results?keywords=Data%20Engineer'))
+  assert.notEqual(key('phenom', 'https://careers.cisco.com/ca/fr/'), key('phenom', 'https://careers.cisco.com/global/en/'))
   assert.notEqual(key('darwinbox', 'https://acme.darwinbox.in/ms/candidatev2/a1/careers'), key('darwinbox', 'acme.darwinbox.in'))
   assert.equal(key('oracle', 'https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/1'),
     key('oracle', 'https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/fr/sites/cx_1001/requisitions'))
@@ -97,5 +103,9 @@ test('describeSource names what the scraper reads', () => {
   assert.equal(describeSource('oracle', parseAtsSource('oracle', 'https://careers.honeywell.com/en/sites/Honeywell')),
     'Career page on careers.honeywell.com: the scraper finds the Oracle site on it when it runs')
   assert.equal(describeSource('keka', parseAtsSource('keka', 'https://acme.keka.com/careers/campus/')), 'Keka company “acme”, portal campus')
+  assert.equal(describeSource('phenom', parseAtsSource('phenom', 'https://jobs-ta.pwc.com/global/en/search-results?keywords=Data%20Engineer')),
+    'Phenom career site jobs-ta.pwc.com, global/en')
+  assert.equal(describeSource('phenom', parseAtsSource('phenom', 'careers.mastercard.com')),
+    'Phenom career site careers.mastercard.com, its default language')
   assert.equal(describeSource('lever', { error: 'x' }), '')
 })

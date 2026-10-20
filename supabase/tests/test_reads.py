@@ -314,13 +314,13 @@ class ReadTest(DbTestCase):
     def test_status(self):
         rows = self.read("status")
         self.assertEqual(len(rows), 1)
-        self.assertEqual(set(rows[0]), {"run_id", "snapshot_at", "published_at", "jobs", "checked_at"})
+        self.assertEqual(set(rows[0]), {"run_id", "snapshot_at", "published_at", "jobs", "checked_at", "source"})
         self.sql("DELETE FROM app.pipeline_triggers WHERE true")  # checked_at: test_track.py
         self.sql("""UPDATE app.pipeline_status SET run_id = 'fixture-run', snapshot_at = '2026-01-02T03:04:05Z',
                     published_at = '2026-01-02T03:10:00Z', counts = '{"jobs": 12}' WHERE id = 1""")
         self.assertEqual(self.read("status"), [{"run_id": "fixture-run", "snapshot_at": "2026-01-02T03:04:05+00:00",
                                                 "published_at": "2026-01-02T03:10:00+00:00", "jobs": 12,
-                                                "checked_at": None}])
+                                                "checked_at": None, "source": "databricks"}])
 
     def test_fixture_keys_are_unique(self):
         self.assertEqual(len(set(FIXTURE_KEYS)), len(FIXTURE_KEYS))

@@ -1,0 +1,155 @@
+{
+ "_request": "POST https://careers.siemens-healthineers.com/widgets {\"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"search-results\", \"deviceType\": \"desktop\", \"ddoKey\": \"refineSearch\", \"from\": 0, \"size\": 100, \"jobs\": true, \"counts\": true, \"all_fields\": [\"country\"], \"keywords\": \"\", \"selected_fields\": {\"country\": [\"India\"]}} (recorded 2026-10-19; first 3 of 88 India jobs kept)",
+ "refineSearch": {
+  "status": 200,
+  "hits": 3,
+  "totalHits": 88,
+  "data": {
+   "jobs": [
+    {
+     "jobId": "P-100804",
+     "reqId": "P-100804",
+     "jobSeqNo": "SHDSHWUSP100804EXTERNALENGLOBAL",
+     "title": "Software Developer (Python,Django)",
+     "location": "Bengaluru, Karnataka, India",
+     "multi_location": [
+      "Bengaluru, Karnataka, India"
+     ],
+     "city": "Bengaluru",
+     "state": "Karnataka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-10-12T09:17:37.338+0000",
+     "applyUrl": null,
+     "type": "Permanent",
+     "category": "Research & Development",
+     "descriptionTeaser": "We are seeking a Software Developer to drive digital transformation in healthcare by developing and implementing modern web solutions. You will analyse project requirements, implement features, and ensure high-quality solutions. Ideal candidates have 3-5 years' experience in Python, Django, Kubernetes, and Azure, with strong OOPS skills and a background in full-stack web development.",
+     "ml_skills": [
+      "python",
+      "django",
+      "kubernetes",
+      "azure",
+      "javascript",
+      "angular",
+      "html5",
+      "css",
+      "gitops",
+      "oops programming",
+      "aks",
+      "azure arc",
+      "microsoft azure",
+      "agile",
+      "devops",
+      "healthcare domain knowledge",
+      "nvidia flare",
+      "cern caffeine"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "P-100664",
+     "reqId": "P-100664",
+     "jobSeqNo": "SHDSHWUSP100664EXTERNALENGLOBAL",
+     "title": "Products & Solutions Development Team Leader",
+     "location": "Bengaluru, Karnataka, India",
+     "multi_location": [
+      "Bengaluru, Karnataka, India"
+     ],
+     "city": "Bengaluru",
+     "state": "Karnataka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-10-12T10:12:16.779+0000",
+     "applyUrl": null,
+     "type": "Permanent",
+     "category": "Research & Development",
+     "descriptionTeaser": "We are expanding our team: Lead the development of Siemens Healthineers’ next generation healthcare products by building and managing digital backbone teams. Drive engineering excellence and cross-organisation influence to deliver cloud-ready, AI-enabled solutions. Ideal for experienced engineering leaders with a strong background in digital and healthcare product development.",
+     "ml_skills": [
+      "engineering management",
+      "digital backbone",
+      "ai-enabled healthcare engineering",
+      "cloud deployment",
+      "containerization",
+      "ci/cd",
+      "automation",
+      "observability",
+      "cybersecurity",
+      "responsible ai",
+      "platform integration",
+      "software architecture",
+      "test strategy",
+      "reliability engineering",
+      "lifecycle management",
+      "risk management",
+      "dependency management",
+      "platform adoption",
+      "cross-functional collaboration",
+      "people leadership",
+      "product management",
+      "stakeholder management",
+      "change management",
+      "process improvement",
+      "quality management",
+      "operational trust",
+      "regulatory compliance"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "P-100186",
+     "reqId": "P-100186",
+     "jobSeqNo": "SHDSHWUSP100186EXTERNALENGLOBAL",
+     "title": "Scrum Master",
+     "location": "Bengaluru, Karnataka, India",
+     "multi_location": [
+      "Bengaluru, Karnataka, India"
+     ],
+     "city": "Bengaluru",
+     "state": "Karnataka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-09-24T16:30:39.514+0000",
+     "applyUrl": null,
+     "type": "Permanent",
+     "category": "Research & Development",
+     "descriptionTeaser": "Join our team as a Scrum Master, leading 1-2 Scrum Teams to deliver features on time and within budget. Guide sprint ceremonies, ensure adherence to Agile processes, and foster a culture of transparency and continuous improvement. Ideal for experienced professionals with a strong background in software development and Agile methodologies.",
+     "ml_skills": [
+      "scrum",
+      "agile",
+      "software development life cycle",
+      "sprint planning",
+      "team coaching",
+      "lean",
+      "safe",
+      "risk analysis",
+      "root cause analysis",
+      "project management",
+      "stakeholder management",
+      "data interpretation",
+      "estimation techniques",
+      "multi-site collaboration",
+      "regulatory compliance",
+      "continuous improvement",
+      "process improvement",
+      "medical domain knowledge"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    }
+   ],
+   "aggregations": [
+    {
+     "field": "country",
+     "value": {
+      "India": 88
+     }
+    }
+   ]
+  }
+ }
+}

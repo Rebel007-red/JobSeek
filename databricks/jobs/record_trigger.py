@@ -7,11 +7,14 @@ Usage:
                                              --run-id 123 --result SUCCESS --forced
     python databricks/jobs/record_trigger.py --decision "" --dry-run     # print what would be sent; send nothing
 
---decision is what trigger_job.py wrote to $GITHUB_OUTPUT (DECISIONS). An empty or unknown one (trigger_job.py failed
-before deciding, or never ran) is recorded as failed, with a message pointing to the workflow log unless --message is
-given. Empty numbers are sent as null. The GitHub run (GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_WORKFLOW,
-GITHUB_EVENT_NAME) identifies the row: public.pipeline_record_trigger (service role only) replaces the row of the
-same run and attempt and keeps the newest 50 (app.pipeline_triggers).
+--decision is what trigger_job.py wrote to $GITHUB_OUTPUT (DECISIONS), or fallback: the workflow's fallback job
+published this run's jobs without Databricks (fallback_pipeline.py; recorded over the run's paused / failed row, with
+the cause and the counts in --message). An empty or unknown one (trigger_job.py failed before deciding, or never ran) is
+recorded as failed, with a message pointing to the workflow log unless --message is given. Empty numbers are sent as
+null. The GitHub run (GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT or DECISION_RUN_ATTEMPT, GITHUB_WORKFLOW, GITHUB_EVENT_NAME)
+identifies the row:
+public.pipeline_record_trigger (service role only) replaces the row of the same run and attempt and keeps the newest
+50 (app.pipeline_triggers).
 
 With $GITHUB_STEP_SUMMARY set it adds one line to the run summary. Prints the decision and the counts only. Always
 exits 0, also before the SQL is applied (the RPC is missing then): recording must never fail the workflow (its step
@@ -25,7 +28,7 @@ from datetime import datetime, timezone
 FORMAT = "jobseeker.trigger_report.v1"
 # keep in sync: trigger_job.py decisions, app.c_trigger_decisions() in supabase/app_api.sql and app_schema.sql
 # (test_trigger.py pins both)
-DECISIONS = ("started", "started_daily", "waiting", "recent", "paused", "no_new", "failed")
+DECISIONS = ("started", "started_daily", "waiting", "recent", "paused", "no_new", "failed", "fallback")
 FAILED_MESSAGE = "trigger_job.py ended without a decision (see the workflow log)"
 MAX_COUNT = 1_000_000  # the RPC refuses larger counts
 # Settings > System badge texts, for the run summary (keep in sync: src/components/settings/StatusPanel.jsx)
@@ -37,6 +40,7 @@ LABELS = {
     "paused": "Paused by Databricks",
     "no_new": "Skipped: no new files",
     "failed": "Failed",
+    "fallback": "Published by the GitHub fallback",
 }
 
 
@@ -64,7 +68,9 @@ def build_report(args):
     if decision not in DECISIONS:
         decision = "failed"
         message = message or FAILED_MESSAGE
-    attempt = (os.getenv("GITHUB_RUN_ATTEMPT") or "").strip()
+    # DECISION_RUN_ATTEMPT: the attempt whose row this replaces (the fallback job, re-run alone as attempt 2, still
+    # replaces attempt 1's paused / failed row); default GITHUB_RUN_ATTEMPT
+    attempt = (os.getenv("DECISION_RUN_ATTEMPT") or os.getenv("GITHUB_RUN_ATTEMPT") or "").strip()
     return {
         "format": FORMAT,
         "github_run_id": text_or_none(os.getenv("GITHUB_RUN_ID")),

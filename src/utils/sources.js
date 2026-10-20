@@ -14,6 +14,7 @@ export const SOURCE_LABELS = {
   successfactors: 'SAP SuccessFactors',
   darwinbox: 'Darwinbox',
   keka: 'Keka',
+  phenom: 'Phenom',
 }
 
 // Every scrape source, in the registry's order

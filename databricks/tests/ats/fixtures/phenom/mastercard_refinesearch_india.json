@@ -1,0 +1,170 @@
+{
+ "_request": "POST https://careers.mastercard.com/widgets {\"lang\": \"en_us\", \"country\": \"us\", \"siteType\": \"external\", \"pageName\": \"search-results\", \"deviceType\": \"desktop\", \"ddoKey\": \"refineSearch\", \"from\": 0, \"size\": 100, \"jobs\": true, \"counts\": true, \"all_fields\": [\"country\"], \"keywords\": \"\", \"selected_fields\": {\"country\": [\"India\"]}} (recorded 2026-10-19; first 3 of 246 India jobs kept)",
+ "refineSearch": {
+  "status": 200,
+  "hits": 3,
+  "totalHits": 246,
+  "data": {
+   "jobs": [
+    {
+     "jobId": "R-292753",
+     "reqId": "R-292753",
+     "jobSeqNo": "MASRUSR292753EXTERNALENUS",
+     "title": "Manager, Account Management",
+     "location": "Bangalore, Karnataka, India, 560068",
+     "multi_location": [
+      "Bangalore, Karnataka, India, 560068"
+     ],
+     "city": "Bangalore, Karnataka",
+     "state": "",
+     "country": "India",
+     "postedDate": "2026-10-16T00:00:00.000+0000",
+     "dateCreated": "2026-10-16T16:29:13.901+0000",
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Bangalore-India/Manager--Account-Management_R-292753/apply",
+     "type": "Full time",
+     "category": "Sales",
+     "descriptionTeaser": "Join our team as a Manager, Account Management, where you will manage and grow strategic relationships with Banks and Financial Institutions, driving revenue growth and expanding Mastercard's presence. Ideal candidates bring experience in relationship management and business development within the banking or fintech sector.",
+     "ml_skills": [
+      "account management",
+      "relationship management",
+      "business development",
+      "strategic account planning",
+      "go-to-market strategy",
+      "commercial negotiation",
+      "stakeholder management",
+      "portfolio analysis",
+      "market analysis",
+      "business case development",
+      "commercial proposal writing",
+      "payments ecosystem knowledge",
+      "digital payments",
+      "product management",
+      "sales",
+      "contract management",
+      "customer acquisition",
+      "market expansion",
+      "cross-functional collaboration",
+      "analytical skills",
+      "problem solving",
+      "presentation skills",
+      "leadership"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "R-292031",
+     "reqId": "R-292031",
+     "jobSeqNo": "MASRUSR292031EXTERNALENUS",
+     "title": "Senior Data Engineer-1",
+     "location": "Hyderabad, India, 500043",
+     "multi_location": [
+      "Hyderabad, India, 500043"
+     ],
+     "city": "Hyderabad",
+     "state": "Andhra Pradesh",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-09-30T16:41:38.290+0000",
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Hyderabad-India/Senior-Data-Engineer-1_R-292031/apply",
+     "type": "Full time",
+     "category": "AI & Data",
+     "descriptionTeaser": "Become part of our team as a Senior Data Engineer, leading the design and delivery of complex data pipelines and transformation architectures. Take ownership of end-to-end data engineering projects and mentor peers, leveraging advanced skills in Databricks, Spark, Python, and cloud infrastructure. Ideal for experienced professionals with a strong technical background.",
+     "ml_skills": [
+      "databricks",
+      "spark",
+      "python",
+      "pyspark",
+      "dbt",
+      "test-driven development",
+      "ci/cd",
+      "gitlab",
+      "jenkins",
+      "dataops",
+      "databricks asset bundles",
+      "data streaming pipelines",
+      "kafka",
+      "sql",
+      "cloud infrastructure",
+      "aws",
+      "azure",
+      "gcp",
+      "mentoring engineers",
+      "technical delivery",
+      "stakeholder management",
+      "deployment planning",
+      "migration management",
+      "upgrade management",
+      "banking domain expertise",
+      "e-commerce domain expertise",
+      "credit card domain expertise",
+      "payment processing domain expertise"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "R-289394",
+     "reqId": "R-289394",
+     "jobSeqNo": "MASRUSR289394EXTERNALENUS",
+     "title": "Lead Software Engineer",
+     "location": "Pune, India, 411006",
+     "multi_location": [
+      "Pune, India, 411006"
+     ],
+     "city": "Pune",
+     "state": "Mahārāshtra",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-08-27T12:28:29.024+0000",
+     "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Pune-India/Lead-Software-Engineer_R-289394/apply",
+     "type": "Full time",
+     "category": "Engineering",
+     "descriptionTeaser": "Become part of our team as a Lead Software Engineer, driving the architecture and development of Mastercard’s next-generation experimentation platform. Lead technical strategy, guide cross-functional teams, and deliver scalable, cloud-native solutions. Ideal for experienced engineers with strong leadership in distributed systems and cloud technologies.",
+     "ml_skills": [
+      "databricks",
+      "aws",
+      "system architecture",
+      "azure",
+      "spark",
+      "restful apis",
+      "microservices",
+      "pyspark",
+      "ci/cd",
+      "containerization",
+      "kubernetes",
+      "observability",
+      "technical leadership",
+      "distributed systems",
+      "cloud-native applications",
+      "technical strategy",
+      "technical decision-making",
+      "mentoring engineers",
+      "code review",
+      "agile",
+      "data pipeline development",
+      "api design",
+      "software development lifecycle",
+      "continuous delivery",
+      "problem solving",
+      "collaboration",
+      "cross-functional team leadership"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    }
+   ],
+   "aggregations": [
+    {
+     "field": "country",
+     "value": {
+      "India": 246
+     }
+    }
+   ]
+  }
+ }
+}

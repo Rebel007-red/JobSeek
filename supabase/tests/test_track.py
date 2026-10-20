@@ -805,7 +805,7 @@ class SchemaMigrationTest(TrackTestCase):
         bodies = [re.search(pattern, text, re.S).group(1).split() for text in (SCHEMA, api)]
         self.assertEqual(bodies[0], bodies[1])
         self.assertEqual(self.value("SELECT app.c_trigger_decisions()"),
-                         ["started", "started_daily", "waiting", "recent", "paused", "no_new", "failed"])
+                         ["started", "started_daily", "waiting", "recent", "paused", "no_new", "failed", "fallback"])
         with self.assertRaises(Exception):
             with self.conn.transaction():
                 self.sql("INSERT INTO app.pipeline_triggers (decided_at, decision) VALUES (now(), 'skipped')")

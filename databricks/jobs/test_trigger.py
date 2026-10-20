@@ -444,6 +444,14 @@ class RecordTriggerTest(unittest.TestCase):
         _, _, sent = self.record(["--decision", "", "--message", "  checkout failed  "])
         self.assertEqual(sent[0][1]["report"]["message"], "checkout failed")
 
+    def test_fallback_rerun_replaces_the_first_attempts_row(self):
+        _, _, sent = self.record(["--decision", "fallback", "--message", "Databricks paused (FEATURE_DISABLED); ..."],
+                                 env={**GITHUB_ENV, "GITHUB_RUN_ATTEMPT": "3", "DECISION_RUN_ATTEMPT": "1"})
+        report = sent[0][1]["report"]
+        self.assertEqual((report["decision"], report["github_run_attempt"]), ("fallback", 1))
+        _, _, sent = self.record(["--decision", "fallback"], env={**GITHUB_ENV, "DECISION_RUN_ATTEMPT": ""})
+        self.assertEqual(sent[0][1]["report"]["github_run_attempt"], 2)
+
     def test_outside_actions(self):
         _, _, sent = self.record(["--decision", "started"], env={key: "" for key in GITHUB_ENV})
         report = sent[0][1]["report"]

@@ -36,6 +36,8 @@ const ROLE_METHODS = {
   embedding: 'description match',
   embedding_ambiguous: 'description match (close call)',
   llm: 'AI tie-break',
+  // the GitHub fallback (databricks/fallback/enrich.py) while Databricks is paused; the next Databricks run replaces it
+  fallback: 'quick match (Databricks paused)',
 }
 
 // Remote and hybrid are worth a word in the subtitle; on-site is the default reading

@@ -1,0 +1,52 @@
+{
+ "_request": "POST https://careers.mastercard.com/widgets {\"ddoKey\": \"jobDetail\", \"jobId\": \"R-292753\", \"lang\": \"en_us\", \"country\": \"us\", \"siteType\": \"external\", \"pageName\": \"job\", \"deviceType\": \"desktop\"} (recorded 2026-10-19; description cut at 1,500 characters by the research probe)",
+ "jobDetail": {
+  "status": 200,
+  "hits": 1,
+  "data": {
+   "job": {
+    "jobId": "R-292753",
+    "reqId": "R-292753",
+    "jobSeqNo": "MASRUSR292753EXTERNALENUS",
+    "title": "Manager, Account Management",
+    "location": "Bangalore, Karnataka, India, 560068",
+    "multi_location": [
+     {
+      "country": "India",
+      "cityState": "Bangalore, Karnataka",
+      "address": "#23 & 24, 2nd Floor, AMR Tech Park 2, Hongasandra, Hosur Main Road, Bangalore, Karnataka- 560068, India",
+      "city": "Bangalore, Karnataka",
+      "postalCode": "560068",
+      "latlong": {
+       "lon": 77.58508,
+       "lat": 13.22638
+      },
+      "latitude": "13.22638",
+      "cityStateZipCode": "Bangalore, Karnataka, 560068",
+      "stateCountry": "India",
+      "cityCountryZipCode": "Bangalore, Karnataka, India, 560068",
+      "locationId": "LOCATION-3-261",
+      "location": "Bangalore, Karnataka, India, 560068",
+      "state": "",
+      "cityCountry": "Bangalore, Karnataka, India",
+      "cityStateCountry": "Bangalore, Karnataka, India",
+      "mapQueryLocation": "Bangalore, Karnataka, India, 560068",
+      "longitude": "77.58508"
+     }
+    ],
+    "country": "India",
+    "postedDate": "2026-10-16T00:00:00.000+0000",
+    "dateCreated": "2026-10-16T16:29:13.901+0000",
+    "jobUpdatedDate": "2026-10-16T16:29:13.901+0000",
+    "applyUrl": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/Bangalore-India/Manager--Account-Management_R-292753/apply",
+    "type": "Full time",
+    "category": "Sales",
+    "ats": "WORKDAY",
+    "postingStatus": null,
+    "companyName": "Mastercard",
+    "description": "<p><span><b>Our Purpose</b></span></p><p></p><p><i>Mastercard powers economies and empowers people in 200&#43; countries and territories worldwide. Together with our customers, we’re helping build a sustainable economy where everyone can prosper. We support a wide range of digital payments choices, making transactions secure, simple, smart and accessible. Our technology and innovation, partnerships and networks combine to deliver a unique set of products and services that help people, businesses and governments realize their greatest potential.</i></p><p></p><p><b>Title and Summary</b></p><h3></h3><p></p>Manager, Account Management<h3></h3><p style=\"text-align:inherit\"></p>Mastercard is seeking a highly motivated and results-oriented professional to join the Financial Institutions (FI) team. This individual contributor role will be responsible for managing and growing strategic relationships with Banks and Financial Institutions while identifying new business opportunities that drive revenue growth and expand Mastercard's presence within the banking ecosystem.<br>The successful candidate will serve as a trusted partner to customers, developing deep stakeholder relationships, uncovering opportunities for collaboration, and delivering innovative payment solutions that create mutual value. The role requires a combination of relationship management, business development, strategic thinking, and commercial execution.<br><br>Key Responsibilities<br>•\tOwn and manage relationships wi",
+    "descriptionTeaser": "Our PurposeMastercard powers economies and empowers people in 200+ countries and territories worldwide. Together with our customers, we’re helping build a sustainable economy where everyone can prospe"
+   }
+  }
+ }
+}

@@ -18,6 +18,7 @@ ADAPTERS = {
     "successfactors": "ats.successfactors:SuccessFactorsAdapter",
     "darwinbox": "ats.darwinbox:DarwinboxAdapter",
     "keka": "ats.keka:KekaAdapter",
+    "phenom": "ats.phenom:PhenomAdapter",
 }
 
 LABELS = {
@@ -32,6 +33,7 @@ LABELS = {
     "successfactors": "SAP SuccessFactors",
     "darwinbox": "Darwinbox",
     "keka": "Keka",
+    "phenom": "Phenom",
 }
 
 # Sources with their own scraper script (not adapters)

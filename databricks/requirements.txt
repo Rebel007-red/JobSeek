@@ -4,3 +4,4 @@ beautifulsoup4==4.12.2
 playwright==1.48.0
 pandas==3.0.6
 requests==2.34.2
+langdetect==1.0.9

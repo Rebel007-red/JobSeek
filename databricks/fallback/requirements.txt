@@ -1,0 +1,4 @@
+# GitHub fallback only (the fallback job of the ATS Scrapers workflow installs it after databricks/requirements.txt):
+# the CPU embedding model for role matching (BAAI/bge-small-en-v1.5, quantized ONNX). Optional at runtime: without it
+# enrich.py matches roles lexically. Kept out of databricks/requirements.txt so the scrape jobs don't install onnxruntime.
+fastembed==0.7.3

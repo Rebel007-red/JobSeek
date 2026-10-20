@@ -10,10 +10,14 @@ name: ATS Scrapers
 #   workday     databricks/workday.py (Playwright)
 #   greenhouse  databricks/greenhouse.py (boards API)
 #   ats         databricks/ats_scrape.py --all-api: Lever, Ashby, SmartRecruiters, Workable, Oracle Recruiting,
-#               SAP SuccessFactors, Darwinbox, Keka (an ATS without companies in Settings > Companies is skipped)
+#               SAP SuccessFactors, Darwinbox, Keka, Phenom (an ATS without companies in Settings > Companies is skipped)
 # Every scraper keeps jobs posted within the last 7 days (scraper_common.MAX_POSTED_DAYS); the pipeline deletes untracked
 # jobs posted more than 7 days ago. Databricks never gets a Supabase credential: user data and results move as files in
 # the ops volume, carried here.
+# GitHub fallback: when Databricks did not run (paused, a run that did not succeed, or unreachable), the fallback job
+# publishes this run's scraped jobs to Supabase itself (databricks/jobs/fallback_pipeline.py: the 02 cleaning rules,
+# the 03 rules with local role matching), so the feed never goes stale. It never replaces a row Databricks published,
+# and the next Databricks publish replaces every fallback row.
 on:
   schedule:
     # 00:07 / 06:07 / 12:07 / 18:07 UTC = 05:37 / 11:37 / 17:37 / 23:37 IST (keep in sync: src/utils/schedule.js)
@@ -22,6 +26,10 @@ on:
     inputs:
       force:
         description: Run the Databricks pipeline even when the scrapers found no new jobs
+        type: boolean
+        default: false
+      fallback:
+        description: Also publish this run's jobs with the GitHub fallback when Databricks ran (Databricks rows stay)
         type: boolean
         default: false
 
@@ -94,12 +102,12 @@ jobs:
       uploaded: ${{ steps.scrape.outputs.uploaded }}
       new_files: ${{ steps.scrape.outputs.new_files }}
       new_jobs: ${{ steps.scrape.outputs.new_jobs }}
-    # The CSVs are uploaded only after the whole scrape, so a job timeout loses every ATS. Hence all 8 ATS run at once
+    # The CSVs are uploaded only after the whole scrape, so a job timeout loses every ATS. Hence all 9 ATS run at once
     # (each on its own hosts, so no host gets more than one request at a time) and each stops starting companies after
     # 50 min: the slowest ATS then ends within about 70 min (its last company finishes), inside 90.
     timeout-minutes: 90
     env:
-      ATS_PARALLEL: '8'
+      ATS_PARALLEL: '9'
       ATS_TIME_BUDGET_S: '3000'
       # Comma-separated ATS whose robots.txt disallows the API path but that are scraped anyway (the owner's decision;
       # e.g. 'smartrecruiters'). A repository variable, so it changes without a code change; empty = respect robots.txt.
@@ -138,6 +146,18 @@ jobs:
     timeout-minutes: 120
     outputs:
       decision: ${{ steps.trigger.outputs.decision }}
+      # for the fallback job (it records its decision over this run's row, so it sends the counts again)
+      result: ${{ steps.trigger.outputs.result }}
+      run_id: ${{ steps.trigger.outputs.run_id }}
+      uploaded: ${{ steps.count.outputs.uploaded }}
+      new_files: ${{ steps.count.outputs.new_files }}
+      new_jobs: ${{ steps.count.outputs.new_jobs }}
+      force: ${{ steps.count.outputs.force }}
+      fallback: ${{ steps.fallback.outputs.fallback }}
+      fallback_forced: ${{ steps.fallback.outputs.forced }}
+      checked_at: ${{ steps.fallback.outputs.checked_at }}
+      # the attempt that recorded this run's decision row (a re-run of the fallback job alone is a later attempt)
+      attempt: ${{ steps.fallback.outputs.attempt }}
     steps:
       # The scrape jobs' upload counters; a failed or timed-out scrape job has none (= 0). Values reach the script as
       # environment variables, never pasted into it.
@@ -247,6 +267,26 @@ jobs:
           if [ "$FORCE" = "true" ]; then args+=(--forced); fi
           python databricks/jobs/record_trigger.py "${args[@]}"
 
+      # Whether the fallback job publishes this run's jobs without Databricks (fallback_pipeline.py fallback_needed):
+      # paused, a run that ended other than SUCCESS / TIMEOUT (still running: the hourly publish picks it up), or no
+      # decision at all (Databricks unreachable); not after no_new. A manual dispatch with fallback: true forces it.
+      - name: Decide on the GitHub fallback
+        id: fallback
+        if: always()
+        continue-on-error: true
+        env:
+          DECISION: ${{ steps.trigger.outputs.decision }}
+          RESULT: ${{ steps.trigger.outputs.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          FALLBACK_INPUT: ${{ github.event.inputs.fallback }}
+        run: |
+          forced=false
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FALLBACK_INPUT" = "true" ]; then forced=true; fi
+          { echo "checked_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; echo "forced=$forced"; echo "attempt=$GITHUB_RUN_ATTEMPT"; } >> "$GITHUB_OUTPUT"
+          args=(--check-needed --decision "$DECISION" --result "$RESULT")
+          if [ "$forced" = "true" ]; then args+=(--forced); fi
+          python databricks/jobs/fallback_pipeline.py "${args[@]}"
+
   publish:
     needs: pipeline
     # Also after a failed run: the publisher picks the newest complete publish directory (a failed run writes none, so
@@ -279,3 +319,90 @@ jobs:
           DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
         run: python databricks/jobs/publish_to_supabase.py
+
+  # The GitHub fallback (see the top): this run's CSV artifacts -> 02 rules -> 03 rules + local role matching ->
+  # Supabase (pipeline_publish / pipeline_publish_finish with manifest.source github_fallback). After publish, so a
+  # Databricks run whose publish was pending goes first; it then does nothing when that publish happened after the
+  # decision (checked_at). Its decision replaces this run's paused / failed row (record_trigger.py --decision fallback).
+  fallback:
+    needs: [pipeline, publish]
+    if: ${{ always() && !cancelled() && needs.pipeline.outputs.fallback == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: supabase-publish
+      cancel-in-progress: false
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+          cache-dependency-path: databricks/**/requirements.txt
+
+      # databricks/requirements.txt: the scrapers' packages (the registry imports scraper_common) and langdetect;
+      # databricks/fallback/requirements.txt (when present): the embedding model's packages, only this job needs them
+      - name: Install Python dependencies
+        run: |
+          pip install -r databricks/jobs/requirements.txt -r databricks/requirements.txt
+          if [ -f databricks/fallback/requirements.txt ]; then pip install -r databricks/fallback/requirements.txt; fi
+
+      - name: Cache the embedding model
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fastembed
+          key: fastembed-bge-small-en-v1.5-v1
+
+      # workday-csv, greenhouse-csv and ats-csv in one folder; they exist even when the volume upload failed
+      - name: Download this run's CSVs
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-csv'
+          merge-multiple: true
+          path: fallback-input
+
+      # DATABRICKS_* only read config/ats_seen_keys.json (the Files API works while Databricks is paused)
+      - name: Publish this run's jobs without Databricks
+        id: publish
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          FASTEMBED_CACHE_PATH: ${{ runner.temp }}/fastembed
+          TRIGGER_DECISION: ${{ needs.pipeline.outputs.decision }}
+          TRIGGER_RESULT: ${{ needs.pipeline.outputs.result }}
+          TRIGGER_RUN_ID: ${{ needs.pipeline.outputs.run_id }}
+          FALLBACK_FORCED: ${{ needs.pipeline.outputs.fallback_forced }}
+          CHECKED_AT: ${{ needs.pipeline.outputs.checked_at }}
+        run: |
+          args=(--csv-dir fallback-input)
+          if [ -n "$CHECKED_AT" ]; then args+=(--skip-if-published-since "$CHECKED_AT"); fi
+          if ! python databricks/jobs/fallback_pipeline.py "${args[@]}"; then
+            echo "::error::The GitHub fallback did not publish; the jobs feed waits for Databricks (see the log above)"
+            exit 1
+          fi
+
+      - name: Record the pipeline decision (fallback)
+        if: steps.publish.outputs.published == 'true'
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RUN_ID: ${{ needs.pipeline.outputs.run_id }}
+          RESULT: ${{ needs.pipeline.outputs.result }}
+          DECISION_RUN_ATTEMPT: ${{ needs.pipeline.outputs.attempt }}
+          UPLOADED: ${{ needs.pipeline.outputs.uploaded }}
+          NEW_FILES: ${{ needs.pipeline.outputs.new_files }}
+          NEW_JOBS: ${{ needs.pipeline.outputs.new_jobs }}
+          FORCE: ${{ needs.pipeline.outputs.force }}
+          MESSAGE: ${{ steps.publish.outputs.message }}
+        run: |
+          args=(--decision fallback --uploaded "$UPLOADED" --new-files "$NEW_FILES" --new-jobs "$NEW_JOBS"
+                --run-id "$RUN_ID" --result "$RESULT" --message "$MESSAGE")
+          if [ "$FORCE" = "true" ]; then args+=(--forced); fi
+          python databricks/jobs/record_trigger.py "${args[@]}"

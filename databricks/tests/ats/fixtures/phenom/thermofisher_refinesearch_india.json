@@ -1,0 +1,147 @@
+{
+ "_request": "POST https://jobs.thermofisher.com/widgets {\"lang\": \"en_global\", \"country\": \"global\", \"siteType\": \"external\", \"pageName\": \"search-results\", \"deviceType\": \"desktop\", \"ddoKey\": \"refineSearch\", \"from\": 0, \"size\": 100, \"jobs\": true, \"counts\": true, \"all_fields\": [\"country\"], \"keywords\": \"\", \"selected_fields\": {\"country\": [\"India\"]}} (recorded 2026-10-19; first 3 of 259 India jobs kept)",
+ "refineSearch": {
+  "status": 200,
+  "hits": 3,
+  "totalHits": 259,
+  "data": {
+   "jobs": [
+    {
+     "jobId": "R-01368226",
+     "reqId": "R-01368226",
+     "jobSeqNo": "TFSCGLOBALR01368226EXTERNALENGLOBAL",
+     "title": "Validation Analyst",
+     "location": "Bengaluru, Karnātaka, India",
+     "multi_location": [
+      "Bengaluru, Karnātaka, India"
+     ],
+     "city": "Bengaluru",
+     "state": "Karnātaka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-09-26T14:47:15.538+0000",
+     "applyUrl": "https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers/job/Bengaluru-India/Validation-Analyst_R-01368226/apply",
+     "type": "Full time",
+     "category": "Operations",
+     "descriptionTeaser": "Seeking a Validation Analyst to join our team and support clinical trial operations. Utilise your expertise in SDLC, software troubleshooting, and documentation review in a dynamic office environment. If you have a bachelor's degree and 3+ years of relevant experience, apply now to advance your career in clinical data validation.",
+     "ml_skills": [
+      "sdlc",
+      "clinical trials operations",
+      "software troubleshooting",
+      "test plan review",
+      "project coordination",
+      "stakeholder communication",
+      "documentation review",
+      "time management",
+      "problem solving",
+      "oral communication",
+      "written communication",
+      "gcp knowledge",
+      "process mapping",
+      "requirements analysis"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "R-01369456",
+     "reqId": "R-01369456",
+     "jobSeqNo": "TFSCGLOBALR01369456EXTERNALENGLOBAL",
+     "title": "Systems Developer II",
+     "location": "Bangalore, Karnātaka, India",
+     "multi_location": [
+      "Bangalore, Karnātaka, India",
+      "Taguig City, Philippines"
+     ],
+     "city": "Bangalore",
+     "state": "Karnātaka",
+     "country": "India",
+     "postedDate": "2026-10-12T00:00:00.000+0000",
+     "dateCreated": "2026-09-25T14:56:41.300+0000",
+     "applyUrl": "https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers/job/Bangalore-India/Systems-Developers_R-01369456-1/apply",
+     "type": "Full time",
+     "category": "IT, Data & Tech",
+     "descriptionTeaser": "Seeking a Systems Developer II to design, develop, and support moderately complex technical information system components. Collaborate with teams, prepare system documentation, and provide second-line application support. Join us to work with ASP.NET, C#, and modern cloud technologies in a dynamic office environment.",
+     "ml_skills": [
+      "asp.net",
+      "c#",
+      "web services",
+      "etl",
+      "rest services",
+      "relational databases",
+      "microsoft iis",
+      "microsoft azure",
+      "azure web app",
+      "azure function app",
+      "azure devops",
+      "clinical industry knowledge",
+      "project management",
+      "stakeholder communication",
+      "problem solving"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    },
+    {
+     "jobId": "R-01363737",
+     "reqId": "R-01363737",
+     "jobSeqNo": "TFSCGLOBALR01363737EXTERNALENGLOBAL",
+     "title": "Senior Marketing Manager",
+     "location": "Mumbai, Mahārāshtra, India",
+     "multi_location": [
+      "Mumbai, Mahārāshtra, India",
+      "Tokyo, Tokyo, Japan",
+      "Singapore, Singapore",
+      "Seoul, Seoul, Korea, Republic of"
+     ],
+     "city": "Mumbai",
+     "state": "Mahārāshtra",
+     "country": "India",
+     "postedDate": "2026-10-13T00:00:00.000+0000",
+     "dateCreated": "2026-08-26T16:13:06.230+0000",
+     "applyUrl": "https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers/job/Mumbai-India/Senior-Marketing-Manager_R-01363737-1/apply",
+     "type": "Full time",
+     "category": "Marketing & Communications",
+     "descriptionTeaser": "We are seeking a Senior Marketing Manager to drive regional marketing strategy and programs for the Chromatography and Mass Spectrometry division. Lead cross-functional collaboration, execute marketing initiatives, and support business growth. Ideal for experienced professionals with strong life sciences or analytical instrumentation expertise.",
+     "ml_skills": [
+      "marketing strategy development",
+      "go-to-market strategy",
+      "demand generation",
+      "new product commercialization",
+      "digital marketing",
+      "event planning",
+      "sales enablement",
+      "market development",
+      "customer engagement",
+      "life sciences market knowledge",
+      "analytical instrumentation market knowledge",
+      "cross-functional collaboration",
+      "stakeholder management",
+      "analytical skills",
+      "project management",
+      "brand management",
+      "portfolio management",
+      "customer segmentation",
+      "performance analysis",
+      "roi analysis",
+      "international marketing",
+      "matrix organization operations"
+     ],
+     "isMultiLocation": true,
+     "externalApply": false,
+     "RemoteType": null
+    }
+   ],
+   "aggregations": [
+    {
+     "field": "country",
+     "value": {
+      "India": 259
+     }
+    }
+   ]
+  }
+ }
+}

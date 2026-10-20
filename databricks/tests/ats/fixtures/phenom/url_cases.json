@@ -1,0 +1,146 @@
+{
+ "_about": "Phenom career site link -> companies columns. Pinned by databricks/tests/ats/test_base.py (adapter.source_columns) and by the form's test in src/ (same file). expect null = rejected. slug = host; api_url = the locale root /{country}/{lang}/ of the link (the host root when it names none); the query (?keywords=) is dropped.",
+ "cases": [
+  {
+   "input": "https://careers.cisco.com/global/en/search-results",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/global/en/search-results?keywords=Data%20Engineer",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "https://jobs-ta.pwc.com/global/en/search-results?keywords=Data%20Engineer",
+   "expect": {
+    "slug": "jobs-ta.pwc.com",
+    "api_url": "https://jobs-ta.pwc.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/global/en/job/2013158/Software-Engineer",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/global/en/job/CISCISGLOBAL2013158EXTERNALENGLOBAL/Software-Engineer?utm_source=x",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/global/en",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "https://Careers.Cisco.com/GLOBAL/EN/",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "careers.cisco.com/global/en/search-results",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.mastercard.com/us/en/search-results",
+   "expect": {
+    "slug": "careers.mastercard.com",
+    "api_url": "https://careers.mastercard.com/us/en/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/ca/fr/search-results",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/ca/fr/"
+   }
+  },
+  {
+   "input": "https://jobs.thermofisher.com/global/en/search-results",
+   "expect": {
+    "slug": "jobs.thermofisher.com",
+    "api_url": "https://jobs.thermofisher.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.siemens-healthineers.com/global/en",
+   "expect": {
+    "slug": "careers.siemens-healthineers.com",
+    "api_url": "https://careers.siemens-healthineers.com/global/en/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/"
+   }
+  },
+  {
+   "input": "careers.mastercard.com",
+   "expect": {
+    "slug": "careers.mastercard.com",
+    "api_url": "https://careers.mastercard.com/"
+   }
+  },
+  {
+   "input": "https://careers.cisco.com/search-results",
+   "expect": {
+    "slug": "careers.cisco.com",
+    "api_url": "https://careers.cisco.com/"
+   }
+  },
+  {
+   "input": "http://careers.cisco.com/global/en/search-results",
+   "expect": null
+  },
+  {
+   "input": "Cisco",
+   "expect": null
+  },
+  {
+   "input": "careers cisco com",
+   "expect": null
+  },
+  {
+   "input": "",
+   "expect": null
+  },
+  {
+   "input": "https://cisco.wd5.myworkdayjobs.com/en-US/Cisco_Careers",
+   "expect": null
+  },
+  {
+   "input": "https://job-boards.greenhouse.io/stripe",
+   "expect": null
+  },
+  {
+   "input": "https://hr.keka.com/careers/",
+   "expect": null
+  },
+  {
+   "input": "https://cdn.phenompeople.com/CareerConnectResources/x.js",
+   "expect": null
+  },
+  {
+   "input": "ftp://careers.cisco.com/global/en/",
+   "expect": null
+  }
+ ]
+}

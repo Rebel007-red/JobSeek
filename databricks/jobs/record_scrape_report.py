@@ -11,7 +11,7 @@ path (scraper_common.scrape_report); when it is missing, or belongs to another G
 message "scraper wrote no report" is sent instead. public.pipeline_record_scrape (service role only) stores the run in
 app.scrape_runs and one row per company in app.scrape_companies; re-sending the same run replaces it.
 
-databricks/ats_scrape.py runs several sources (lever, ashby, ... keka) in one go. For it the script reads the run's
+databricks/ats_scrape.py runs several sources (lever, ashby, ... phenom) in one go. For it the script reads the run's
 manifest (databricks/output/ats_scrape_manifest.json, format jobseeker.ats_manifest.v1) and sends the report of every
 source the run started (status other than skipped = no companies, or pending = never started); the reports sit next to
 the manifest as <source>_report.json. A source without its report is sent as crashed. A missing manifest, or one of
@@ -33,7 +33,7 @@ FORMAT = "jobseeker.scrape_report.v1"
 # Every scrape source (keep in sync: databricks/ats/registry.py ALL_SOURCES, app.c_scrape_sources() in
 # supabase/app_api.sql); test_scrape_report.py pins it to the registry
 SOURCES = ("workday", "greenhouse", "linkedin", "lever", "ashby", "smartrecruiters", "workable", "oracle",
-           "successfactors", "darwinbox", "keka")
+           "successfactors", "darwinbox", "keka", "phenom")
 MAX_COMPANIES = 500
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "output"
 # databricks/ats_scrape.py: one manifest per run naming its sources (ats_scrape.MANIFEST_FORMAT / MANIFEST_NAME)

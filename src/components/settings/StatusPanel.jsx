@@ -33,7 +33,8 @@ const SCRAPE_STATUSES = {
 }
 // What the ATS Scrapers workflow decided about the pipeline (app.pipeline_triggers, databricks/jobs/record_trigger.py).
 // keep in sync: app.c_trigger_decisions() / record_trigger.py DECISIONS. "recent" is the workflow's 3 h gap
-// (trigger_job.py --min-interval-hours, manual runs only).
+// (trigger_job.py --min-interval-hours, manual runs only); "fallback" replaces the run's paused / failed decision when
+// the workflow's GitHub fallback published its jobs (databricks/jobs/fallback_pipeline.py).
 const DECISIONS = {
   started: { label: 'Started', tone: 'success' },
   started_daily: { label: 'Started: daily run', tone: 'success' },
@@ -42,12 +43,16 @@ const DECISIONS = {
   paused: { label: 'Paused by Databricks', tone: 'warning' },
   no_new: { label: 'Skipped: no new files', tone: 'muted' },
   failed: { label: 'Failed', tone: 'danger' },
+  fallback: { label: 'Published by the GitHub fallback', tone: 'warning' },
 }
 const DECISION_TITLES = {
   started_daily: 'No new jobs, but the daily run was due (the latest run started 20+ hours ago, or it failed): expiry and the daily clean-up still run',
   paused: 'Databricks accepts no new runs for now (Free Edition over its allowance). The uploaded files are kept; the next allowed run ingests them',
   no_new: 'The scrapers found only jobs the pipeline already has, and a run was still going or the latest one started less than 20 hours ago',
+  fallback: "Databricks did not run (paused or failed), so this run's scraped jobs were processed on GitHub with the rule-based enrichment and published. The next Databricks run replaces them with its own results",
 }
+// Who published the live jobs (publish.source; app.read_system_status). Older SQL sends none: Databricks
+const FALLBACK_SOURCE = 'github_fallback'
 // The wait's own results (trigger_job.py); Databricks result states use RUN_RESULTS. NONE / SKIPPED / PAUSED add
 // nothing to the decision badge, so they show no badge.
 const WAIT_RESULTS = {
@@ -206,11 +211,31 @@ export function StatusPanel() {
           <div><dt>Profiles</dt><dd>{count(counts.profiles)}</dd></div>
           <div><dt>Allowed emails</dt><dd>{count(counts.allowed_emails)}</dd></div>
         </dl>
-        {publish?.published_at && (
+        {publish?.published_at && publish.source !== FALLBACK_SOURCE && (
           <p className="muted-text">
             Last publish {dateTime(publish.published_at)} ({dataFreshness(publish.published_at)?.label.replace(/^Updated /, '')}):{' '}
             {count(publish.jobs)} jobs from run {publish.run_id}.
           </p>
+        )}
+        {publish?.published_at && publish.source === FALLBACK_SOURCE && (
+          <p className="system-lead warning">
+            Published by the GitHub fallback (Databricks paused or failed) {dateTime(publish.published_at)}{' '}
+            ({dataFreshness(publish.published_at)?.label.replace(/^Updated /, '')}): {count(publish.jobs)} jobs. New jobs
+            were matched with the rule-based enrichment; the next Databricks run replaces them with its own results.
+            {publish.databricks_published_at ? ` Last Databricks publish ${dateTime(publish.databricks_published_at)}.` : ''}
+          </p>
+        )}
+        {Array.isArray(publish?.fallback_publishes) && publish.fallback_publishes.length > 0 && (
+          <details className="system-fallbacks">
+            <summary>GitHub fallback publishes ({publish.fallback_publishes.length})</summary>
+            <ul className="system-dropped">
+              {publish.fallback_publishes.map(item => (
+                <li key={item.run_id}>
+                  {dateTime(item.published_at)}: {count(item.jobs)} jobs, {count(item.upserted)} written, {count(item.deleted_jobs)} removed
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </section>
 
@@ -347,6 +372,13 @@ export function StatusPanel() {
           <p className="system-lead">
             Pipeline skipped: no new files at {when(latestDecision.decided_at, now)}. The scrapers found only jobs the
             pipeline already has; it runs again with new jobs, or for its daily run.
+          </p>
+        )}
+        {latestDecision?.decision === 'fallback' && (
+          <p className="system-lead warning">
+            Databricks did not run at {when(latestDecision.decided_at, now)}, so the GitHub fallback published the
+            scraped jobs. The uploaded files are kept; the next Databricks run ingests them and replaces the fallback&rsquo;s
+            results.
           </p>
         )}
         {latestDecision?.decision === 'paused' && (
