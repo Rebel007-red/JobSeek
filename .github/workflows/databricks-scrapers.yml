@@ -52,7 +52,7 @@ jobs:
       new_jobs: ${{ steps.scrape.outputs.new_jobs }}
     # Within the ats job's 90 min, so it never delays the pipeline further. Descriptions of jobs the pipeline already
     # has are not fetched again (ats_seen_keys.json), so only the first run after a long pause comes near it.
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
